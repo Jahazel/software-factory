@@ -25,7 +25,7 @@ closing_pr() {
 
 # Fails when label $1 is one the factory or the owner uses for something other than starting work.
 valid_trigger() {
-  case "$1" in agent:in-progress|agent:blocked|ready-for-human|gardening:*|"") return 1 ;; esac
+  case "$1" in agent:in-progress|agent:blocked|ready-for-human|follow-up-backlog|gardening:*|"") return 1 ;; esac
 }
 
 # The factory's branch for new work on issue $1 with title $2 in run $3.

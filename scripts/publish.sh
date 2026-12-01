@@ -3,11 +3,13 @@
 # GITHUB_RUN_ID, ISSUE, MODE (new, continue, or resolve), BRANCH, PROMPT, RUN_URL.
 # Outbox files: head.bundle or no-commits (from pack-outbox.sh), pr.md (title line, blank line, body), evidence/
 # (images and videos the PR attaches), draft (opens the PR as a draft), follow-ups.md (one
-# ready-for-human issue for the PR's Open items), comments/*.md, blocked.md; the gardener also
+# ready-for-human issue for the PR's serious Open items), backlog.md (one comment on the
+# Follow-up backlog issue for the rest), comments/*.md, blocked.md; the gardener also
 # writes issues/*.md (a "title: ..." line, a "labels: ..." line that publish ignores, a blank
 # line, the body), report.md,
-# and close. START_LABEL, when set, is the label that starts a worker; publish adds it to the
-# gardener issues that start without the owner.
+# backlog-summary.md (a comment on the open Follow-up backlog issue), and close. START_LABEL,
+# when set, is the label that starts a worker; publish adds it to the gardener issues that start
+# without the owner.
 # Exit 0 after a refusal: it blocks the issue or PR. Exit 1 when GitHub fails: settle then blocks.
 # When gh opens the PR with evidence attached but then reports an error, publish notes it on the PR
 # and goes on.
@@ -19,7 +21,7 @@ partial_upload=2
 
 text_refusal() {
   local f
-  for f in "$1"/pr.md "$1"/follow-ups.md "$1"/blocked.md "$1"/report.md "$1"/comments/*.md "$1"/issues/*.md; do
+  for f in "$1"/pr.md "$1"/follow-ups.md "$1"/backlog.md "$1"/backlog-summary.md "$1"/blocked.md "$1"/report.md "$1"/comments/*.md "$1"/issues/*.md; do
     [ -e "$f" ] || continue
     [ -f "$f" ] && [ ! -L "$f" ] || { echo "${f#"$1"/} is not a plain file"; return; }
     [ "$(wc -c <"$f")" -le "$max_bytes" ] || { echo "${f#"$1"/} is larger than $max_bytes bytes"; return; }
@@ -130,6 +132,27 @@ file_follow_ups() {
   { echo "Found while working #$ISSUE in PR #$pr, outside that issue's scope. The factory never starts this issue; the owner decides what to do with each item."; echo; cat "$2"; } >"$body"
   gh issue create --repo "$repo" --title "$title" --label ready-for-human --body-file "$body" >/dev/null || return 1
   echo "Filed $title."
+}
+
+backlog_issue() {
+  gh issue list --repo "$repo" --state open --label follow-up-backlog --limit 50 --json number --jq 'map(.number) | min // ""'
+}
+
+add_to_backlog() {
+  local pr="$1" n note
+  n=$(backlog_issue) || return 1
+  if [ -z "$n" ]; then
+    gh label create follow-up-backlog --repo "$repo" --color FBCA04 --description "Small follow-ups the weekly gardener sorts for the owner" >/dev/null 2>&1 || true
+    gh label create ready-for-human --repo "$repo" --color D93F0B --description "Needs the owner; the factory never starts it" >/dev/null 2>&1 || true
+    n=$(gh issue create --repo "$repo" --title "Follow-up backlog" --label follow-up-backlog --label ready-for-human \
+      --body "**Type:** Follow-up backlog. Each factory PR adds one comment with the small items it found outside its issue. The weekly gardener sorts the new ones in its report. The factory never starts this issue.") || return 1
+    n="${n##*/}"
+    gh issue pin "$n" --repo "$repo" >/dev/null 2>&1 || echo "Could not pin #$n; it still works unpinned."
+  fi
+  note=$(mktemp)
+  { echo "From PR #$pr (issue #$ISSUE):"; echo; cat "$2"; } >"$note"
+  post_once "$n" "$note" || return 1
+  echo "Added PR #$pr's small follow-ups to #$n."
 }
 
 # Prints GitHub's own list of the issues the open PR on BRANCH closes, in closing_refs form.
@@ -264,6 +287,7 @@ if [ -f "$outbox/pr.md" ]; then
     refuse_and_exit "$target" "$reason; the PR is closed"
   fi
   [ ! -f "$outbox/follow-ups.md" ] || file_follow_ups "$pr" "$outbox/follow-ups.md" || exit 1
+  [ ! -f "$outbox/backlog.md" ] || add_to_backlog "$pr" "$outbox/backlog.md" || exit 1
   if [ "$open_status" = "$partial_upload" ]; then
     note=$(mktemp)
     echo "Factory publish: gh reported an error after it opened this PR, so some evidence images may be missing. Attach them with \`gh pr edit --attach\` from the run's outbox artifact. Run: $RUN_URL" >"$note"
@@ -273,6 +297,15 @@ fi
 if [ "$PROMPT" = gardener.md ]; then
   for f in "$outbox"/issues/*.md; do [ ! -f "$f" ] || create_issue "$f" "${pr:-}"; done
   [ ! -f "$outbox/report.md" ] || gh issue edit "$ISSUE" --repo "$repo" --body-file "$outbox/report.md" >/dev/null
+  if [ -f "$outbox/backlog-summary.md" ]; then
+    n=$(backlog_issue) || exit 1
+    if [ -n "$n" ]; then
+      note=$(mktemp)
+      { echo "Gardener summary from #$ISSUE:"; echo; cat "$outbox/backlog-summary.md"; } >"$note"
+      post_once "$n" "$note" || exit 1
+      echo "Posted the backlog summary on #$n."
+    fi
+  fi
 fi
 if [ -f "$outbox/blocked.md" ]; then
   block_target "$target" "$outbox/blocked.md"

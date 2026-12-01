@@ -12,14 +12,14 @@ Reusable GitHub Actions software factory: label-triggered agent workers
 | `prompts/start-new.md`, `prompts/start-continue.md` | The worker prompt's line on where its branch came from: new work from main, or an earlier run's pushed work to finish. |
 | `prompts/resolve.md` | The resolve worker prompt: merge main into an open factory PR, and fix a conflict or repeated migration number the project rules allow. |
 | `scripts/pack-outbox.sh` | Runs in the work job after the agent. Adds the branch's new commits to the agent's outbox as a git bundle. |
-| `scripts/publish.sh` | Runs in the publish job. Checks the outbox as untrusted data, then pushes the branch, opens the PR (as a draft when the outbox asks) with the outbox's `evidence/` images attached, files the follow-ups issue, and posts comments and blocks. For the gardener it files the issues: a retro issue gets `ready-for-human`; with a `start-label`, the cleanup issue waits for the report issue and then starts, and a refactor idea rated Strong or Worth exploring starts at once. It refuses changes under `.github/`, symbolic links, submodules, a PR that closes another issue, a PR body whose `##` headings break the `pr` skill's order, and a push that is not this run's branch or, on a retry, does not build on the earlier run's pushed head. It also refuses an `evidence/` folder that breaks the evidence check below. |
+| `scripts/publish.sh` | Runs in the publish job. Checks the outbox as untrusted data, then pushes the branch, opens the PR (as a draft when the outbox asks) with the outbox's `evidence/` images attached, files the serious follow-ups issue, adds the other follow-ups as one comment on the pinned `Follow-up backlog` issue (it opens that issue when none is open), and posts comments and blocks. For the gardener it files the issues: a retro issue gets `ready-for-human`; with a `start-label`, the cleanup issue waits for the report issue and then starts, and a refactor idea rated Strong or Worth exploring starts at once; the backlog summary goes on the open `Follow-up backlog` issue. It refuses changes under `.github/`, symbolic links, submodules, a PR that closes another issue, a PR body whose `##` headings break the `pr` skill's order, and a push that is not this run's branch or, on a retry, does not build on the earlier run's pushed head. It also refuses an `evidence/` folder that breaks the evidence check below. |
 | `scripts/check-pr.sh` | The agent runs it on its outbox before it stops. It runs publish's PR heading and evidence checks and prints the reason publish would refuse, or that `pr.md` is missing. The evidence check allows at most 20 plain files. Each is a `.png`, `.jpg`, `.webp`, or `.webm` under 10 MB whose first bytes match its name, and whose name starts with a letter or digit and uses only letters, digits, `.`, `_`, and `-`. Each file needs one `![alt](./name)` image in `pr.md`, and each such image needs a file. The worker job passes its path as `FACTORY_PR_CHECK`. The rule reads `##` headings only: a heading written as underlined text or as HTML is not checked. |
 | `prompts/planner.md`, `prompts/planner.schema.json` | The planner prompt and its answer shape: which candidate issues to hold because they would change the same files as work in flight. |
 | `prompts/merge-main.md` | The "Merge the newest main" steps that both prompts include. |
 | `scripts/prepare-issue.sh` | Writes the issue file and prepares the task's branch and linked worktree before project setup. |
 | `.github/workflows/gardener.yml` | The reusable weekly gardener. A project calls it on a schedule. It opens a `Gardening report <date>` issue, then runs one worker with `prompts/gardener.md` on that issue. Its `start-label` input (default `ready-for-agent`) is the label publish adds to the gardener issues that start without the owner. |
 | `scripts/gardener.sh` | The gardener's fixed steps: run only on the cron that matches the local hour, find the window, and open the report issue. |
-| `prompts/gardener.md` | The gardener prompt: read the merged PRs and their `Review findings`, block the worst repeated pattern in at most one PR and fix the docs that teach it, file up to three refactor ideas, send subagents through the worker transcripts (kept 14 days) to file up to three retro findings, and write the report. |
+| `prompts/gardener.md` | The gardener prompt: read the merged PRs and their `Review findings`, block the worst repeated pattern in at most one PR and fix the docs that teach it, file up to three refactor ideas, send subagents through the worker transcripts (kept 14 days) to file up to three retro findings, sort the week's new backlog comments into fix soon, maybe, and drop, and write the report. |
 | `tests/` | Plain bash tests for the pure rules. Run `for t in tests/*.sh; do bash "$t"; done`. |
 | `claude/` | A copy of pstack, the router hook, the model rules, and the owner's skills, including shared `worktree` setup, laid out like `~/.claude`. `skills.lock` lists third-party skills at fixed commits; `install-skills.sh` installs them. |
 | `scripts/sync-claude.sh` | Run on the owner's Mac to refresh `claude/`: skills and `skills.lock` from the Workspace home repo (the owner's local repo, `$WORKSPACE`, default `~/Workspace`), and agents, pstack, and model rules from `~/.claude`. |
@@ -95,8 +95,13 @@ not pass it fails from the moment this version merges. Do these steps in order:
 
 The installer overlays `factory/skills/code-review` after the personal skills.
 Refreshing `claude/` does not change the factory policy. Reviews focus on the issue
-and defects introduced by its change. Unrelated discoveries stay in Open items, and
-the publish job files them as one `Follow-ups from PR #<n>` issue with `ready-for-human`.
+and defects introduced by its change. Unrelated discoveries stay in Open items, and the worker sorts each one. A serious item
+touches security, privacy, money, or sign-in, or it breaks a feature or loses saved data
+in normal use. The publish job files the serious items as one `Follow-ups from PR #<n>`
+issue with `ready-for-human`. It adds the rest as one comment on the repo's pinned
+`Follow-up backlog` issue (labels `follow-up-backlog` and `ready-for-human`). The weekly
+gardener sorts the new backlog comments into fix soon, maybe, and drop. It puts the result
+in its report and posts it as a comment on the backlog issue.
 
 `scripts/review.py` runs the two review axes together. Each round warns at five
 minutes and stops at ten minutes. A worker gets an initial round and two fix rounds.
