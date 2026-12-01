@@ -165,7 +165,7 @@ check "a follow-ups file with an empty first line is refused" 'grep -q "follow-u
 fresh 'echo i2 > app.txt'
 printf -- '- A doc still names the old heading.\n' > "$work/out/backlog.md"
 rm -f "$GH_LOG.n"; run
-check "backlog items with no backlog issue open one, owner-only and pinned" 'grep -q "gh issue create --repo o/r --title Follow-up backlog --label follow-up-backlog --label ready-for-human" "$GH_LOG" && grep -q "gh issue pin 60" "$GH_LOG"'
+check "backlog items with no backlog issue open one, with ready-for-human, and pin it" 'grep -q "gh issue create --repo o/r --title Follow-up backlog --label follow-up-backlog --label ready-for-human" "$GH_LOG" && grep -q "gh issue pin 60" "$GH_LOG"'
 check "backlog items become one comment on it, not a follow-ups issue" 'grep -q "issues/60/comments -f body=From PR #50 (issue #12):" "$GH_LOG" && ! grep -q "Follow-ups from PR" "$GH_LOG"'
 BACKLOG=7 OPEN_PR=50 run
 check "an open backlog issue gets the comment, and no new issue opens" 'grep -q "issues/7/comments -f body=From PR #50 (issue #12):" "$GH_LOG" && ! grep -q "issue create" "$GH_LOG"'
@@ -357,6 +357,15 @@ check "only the gardener's own file names are filed, and an idea needs a refacto
 garden; rm -f "$GH_LOG.n"; touch "$work/out/close"
 REPORT=true PROMPT=gardener.md START_LABEL=ready-for-agent run
 check "a close file next to a PR does not close the report, so the cleanup keeps waiting" 'grep -q "PR #50 is open" "$work/run.log" && ! grep -q "issue close" "$GH_LOG"'
+
+garden; rm -f "$GH_LOG.n"; rm "$work/out/pr.md" "$work/out/head.bundle"; touch "$work/out/close"
+printf -- '**Fix soon:** the upload screen logs the raw error.\n' > "$work/out/backlog-summary.md"
+BACKLOG=7 REPORT=true PROMPT=gardener.md run
+check "the gardener's backlog summary goes on the backlog issue, even when the report closes" 'grep -q "issues/7/comments -f body=Gardener summary from #12:" "$GH_LOG" && grep -q "issue close 12" "$GH_LOG"'
+BACKLOG=7 COMMENTS='[{"body": "Gardener summary from #12:\n\nx"}]' REPORT=true PROMPT=gardener.md run
+check "a retried pass adds no second summary" '! grep -q "issues/7/comments -f" "$GH_LOG"'
+REPORT=true PROMPT=gardener.md run
+check "with no open backlog issue, the summary opens none" '! grep -q "Follow-up backlog" "$GH_LOG" && ! grep -q "comments -f body=Gardener summary" "$GH_LOG"'
 
 garden; rm -f "$GH_LOG.n"
 CLEANUPS='[{"number":70,"title":"chore(tests): drop old copies"}]' DEPS=12 REPORT=true PROMPT=gardener.md START_LABEL=ready-for-agent run

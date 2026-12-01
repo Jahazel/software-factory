@@ -95,12 +95,13 @@ not pass it fails from the moment this version merges. Do these steps in order:
 
 The installer overlays `factory/skills/code-review` after the personal skills.
 Refreshing `claude/` does not change the factory policy. Reviews focus on the issue
-and defects introduced by its change. Unrelated discoveries stay in Open items. The worker sorts each one. A serious item
+and defects introduced by its change. Unrelated discoveries stay in Open items, and the worker sorts each one. A serious item
 touches security, privacy, money, or sign-in, or it breaks a feature or loses saved data
 in normal use. The publish job files the serious items as one `Follow-ups from PR #<n>`
 issue with `ready-for-human`. It adds the rest as one comment on the repo's pinned
 `Follow-up backlog` issue (labels `follow-up-backlog` and `ready-for-human`). The weekly
-gardener sorts the new backlog comments into fix soon, maybe, and drop in its report.
+gardener sorts the new backlog comments into fix soon, maybe, and drop. It puts the result
+in its report and posts it as a comment on the backlog issue.
 
 `scripts/review.py` runs the two review axes together. Each round warns at five
 minutes and stops at ten minutes. A worker gets an initial round and two fix rounds.
