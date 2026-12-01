@@ -100,7 +100,7 @@ This lens files no issues and changes no code. The owner reads its result and de
    - **Maybe:** a real improvement that can wait.
    - **Drop:** a rare setup or test-only error, a style preference, or an item not worth its cost.
 4. Give each item one line: the problem in plain words, the file, the PRs it came from, and for **Drop** the reason.
-5. When any item remains, write the three groups to `{{OUTBOX}}/backlog-summary.md`, with `None.` under an empty group, and a last line that links issue #{{ISSUE}}. The factory posts it on the backlog issue, where the owner reviews it each week. The report issue may close, so this comment is the copy the owner sees.
+5. When step 1 found any backlog comment, write the three groups to `{{OUTBOX}}/backlog-summary.md`, with `None.` under an empty group. The factory posts it on the backlog issue, where the owner reviews it each week. The report issue may close, so this comment is the copy the owner sees.
 
 ## Never ask the owner
 
