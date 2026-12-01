@@ -17,6 +17,8 @@ case "$*" in
   "pr close"*) ;;
   "issue list "*"--label gardening:cleanup"*) echo "${CLEANUPS:-[]}" ;;
   "issue list "*"--label gardening:refactor-idea"*) echo "${IDEAS:-[]}" ;;
+  "issue list "*"--label follow-up-backlog"*) echo "${BACKLOG:-}" ;;
+  "issue pin"*) ;;
   "issue view 80 "*"--json body"*) printf '**Type:** Refactor idea.\n**Rank:** 3 of 3 · **Strength:** Speculative\n' ;;
   "issue list "*) echo "${ISSUES:-[]}" ;;
   "issue create"*) n=$(( $(cat "$GH_LOG.n" 2>/dev/null || echo 59) + 1 )); echo "$n" > "$GH_LOG.n"; echo "https://github.com/o/r/issues/$n" ;;
@@ -159,6 +161,21 @@ fresh 'echo i > app.txt'
 printf '\n- x\n' > "$work/out/follow-ups.md"
 run
 check "a follow-ups file with an empty first line is refused" 'grep -q "follow-ups.md has an empty first line" "$GH_LOG" && ! remote_has "$branch"'
+
+fresh 'echo i2 > app.txt'
+printf -- '- A doc still names the old heading.\n' > "$work/out/backlog.md"
+rm -f "$GH_LOG.n"; run
+check "backlog items with no backlog issue open one, owner-only and pinned" 'grep -q "gh issue create --repo o/r --title Follow-up backlog --label follow-up-backlog --label ready-for-human" "$GH_LOG" && grep -q "gh issue pin 60" "$GH_LOG"'
+check "backlog items become one comment on it, not a follow-ups issue" 'grep -q "issues/60/comments -f body=From PR #50 (issue #12):" "$GH_LOG" && ! grep -q "Follow-ups from PR" "$GH_LOG"'
+BACKLOG=7 OPEN_PR=50 run
+check "an open backlog issue gets the comment, and no new issue opens" 'grep -q "issues/7/comments -f body=From PR #50 (issue #12):" "$GH_LOG" && ! grep -q "issue create" "$GH_LOG"'
+BACKLOG=7 OPEN_PR=50 COMMENTS='[{"body": "From PR #50 (issue #12):\n\n- A doc still names the old heading."}]' run
+check "a second run adds no second backlog comment" '! grep -q "issues/7/comments -f" "$GH_LOG" && grep -q "Published" "$work/run.log"'
+
+fresh 'echo i3 > app.txt'
+printf '\n- x\n' > "$work/out/backlog.md"
+run
+check "a backlog file with an empty first line is refused" 'grep -q "backlog.md has an empty first line" "$GH_LOG" && ! remote_has "$branch"'
 
 outbox 'echo e > app.txt'
 run

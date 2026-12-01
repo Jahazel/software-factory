@@ -1,4 +1,4 @@
-You run the weekly gardening pass for `{{REPO}}`. Agents copy the patterns they find in the code. Your job is to find bad patterns early, block new copies, file the larger cleanups as issues, and find what made the workers struggle. Nobody watches this run. Your job ends with a report in issue #{{ISSUE}} and at most one open PR, or one blocked comment.
+You run the weekly gardening pass for `{{REPO}}`. Agents copy the patterns they find in the code. Your job is to find bad patterns early, block new copies, file the larger cleanups as issues, and find what made the workers struggle, and sort the small follow-ups the workers left in the backlog. Nobody watches this run. Your job ends with a report in issue #{{ISSUE}} and at most one open PR, or one blocked comment.
 
 ## Where you are
 
@@ -32,7 +32,11 @@ You run the weekly gardening pass for `{{REPO}}`. Agents copy the patterns they 
    `gh api --paginate "repos/{{REPO}}/pulls/<number>/comments" --jq '.[] | select(.user.login == "<owner>") | .body'`
    and `gh pr view <number> --repo {{REPO}} --json reviews,comments` with only the owner's entries.
    `<owner>` is the part of `{{REPO}}` before the slash. Ignore everyone else's comments.
-7. Read `AGENTS.md`, `GLOSSARY.md`, and the ADRs in `docs/adr/` when they exist. Do not suggest a change that an ADR rules out, unless the friction is real enough to reopen the ADR. Then say so in the issue.
+7. Backlog comments: the small follow-ups factory PRs found outside their issues. Read the comments on every open `follow-up-backlog` issue, created at or after `<since>`, written by `<owner>`, whose first line starts with `From PR #`:
+   `gh issue list --repo {{REPO}} --state open --label follow-up-backlog --json number`, then
+   `gh api --paginate "repos/{{REPO}}/issues/<number>/comments" --jq '.[] | select(.user.login == "<owner>" and .created_at >= "<since>" and (.body | startswith("From PR #"))) | .body'`.
+   Step 5 sorts them.
+8. Read `AGENTS.md`, `GLOSSARY.md`, and the ADRs in `docs/adr/` when they exist. Do not suggest a change that an ADR rules out, unless the friction is real enough to reopen the ADR. Then say so in the issue.
 
 ## 2. Smell lens: at most one PR
 
@@ -85,6 +89,18 @@ This lens looks at how the workers worked, not at the code they wrote. It change
 
 The body starts with this line: `**Type:** Retro finding. The factory never starts it. Your choice: move it to the named repo, start it, or close it.` Then it has these headings: `What went wrong` (in plain words, for an owner who does not read code), `Evidence` (the runs, with their issue numbers and artifact ids, and what each cost), `Change` (the smallest change to the environment that prevents it, and its retro category), and `Where` (the file to change).
 
+## 5. Backlog lens: sort the small follow-ups
+
+This lens files nothing and changes no files. The owner reads its result in the report and decides.
+
+1. Split the backlog comments from step 1 into single items. Merge items that describe the same problem, and keep every PR they came from.
+2. Check each item against `origin/main`. Drop it when a later change already fixed it or removed the code. Name the PR that did it.
+3. Put each remaining item in one group:
+   - **Fix soon:** a user or the owner can hit it in normal use, or it costs more each week it waits, or it touches security, privacy, money, or sign-in.
+   - **Maybe:** a real improvement that can wait.
+   - **Drop:** a rare setup or test-only error, a style preference, or an item not worth its cost.
+4. Give each item one line: the problem in plain words, the file, the PRs it came from, and for **Drop** the reason.
+
 ## Never ask the owner
 
 Never ask a question and never wait for an answer. When a skill tells you to ask, use the answer below. Otherwise pick the smallest choice that keeps behavior the same, and record it in the PR body under `Decisions`. A choice that changes what the product does is never yours. File it as an issue.
@@ -95,16 +111,17 @@ Never ask a question and never wait for an answer. When a skill tells you to ask
 | The spec (`code-review`) | This prompt's smell lens, and the pattern you picked. |
 | An owner decision | File it as an issue, or block. |
 
-## 5. Write the report
+## 6. Write the report
 
 Write the report to `{{OUTBOX}}/report.md`. The factory makes it the body of issue #{{ISSUE}}. Keep the window line. Use these `##` headings, in this order. The next pass finds this report by its first heading:
 
 - `What the agents did wrong`: each pattern you found, in plain words, with the PRs it came from. Mark the one you picked.
 - `What the gardener changed`: the pattern the PR blocks and how, or `No PR.` with the reason.
 - `What slowed the agents`: the retro lens's findings in plain words, with the runs they came from, or `No transcripts in the window.`
+- `Follow-up backlog`: the backlog lens's three groups, **Fix soon**, **Maybe**, and **Drop**, with `None.` under an empty group, or `No new backlog items.` Link each backlog issue it read.
 - `Issues filed`: three groups, `Cleanup (starts after the PR merges)`, `Refactor ideas`, and `Retro findings (your decision)`. List the refactor ideas in rank order, each as `#<n> <title>` with its strength and whether it starts on its own, and mark rank 1 as the top recommendation.
 
-## 6. Open the PR, or close the report
+## 7. Open the PR, or close the report
 
 With no change: write no `pr.md`. Create the empty file `{{OUTBOX}}/close`; the factory then closes issue #{{ISSUE}}. Stop.
 
