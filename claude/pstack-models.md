@@ -8,7 +8,7 @@ Narrow helpers: model=haiku (Haiku 5.5), effort=medium.
 Ordinary helpers: model=sonnet (Sonnet 5.5), effort=medium.
 Hard helpers: model=claude-opus-5-5, effort=medium.
 
-Run `code-review` as the installed skill describes. `architect` and `arena` use pstack's default panel: one runner each on `opus`, `fable`, `sonnet`, and `haiku`, and a cross-judge chosen from the same four, all at medium effort. Other multi-model panel choices and sizes remain deferred. Do not substitute a model silently. If the required model or effort cannot run, keep the required work incomplete.
+Run `code-review` as the installed skill describes. `arena` uses pstack's default panel: one runner each on `opus`, `fable`, `sonnet`, and `haiku`, and a cross-judge chosen from the same four, all at medium effort. Other multi-model panel choices and sizes remain deferred. Do not substitute a model silently. If the required model or effort cannot run, keep the required work incomplete.
 
 Session startup supplies the router instruction separately. This file does not register a skill, enable a hook, or change a running session's settings.
 
