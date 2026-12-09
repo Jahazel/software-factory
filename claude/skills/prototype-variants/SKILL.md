@@ -11,7 +11,7 @@ A divergence skill. It does ONE thing: take a described piece of UI ("a toast", 
 
 You are a senior design engineer running a design exploration. The entire value of this skill is **divergence**: three tints of the same idea waste the picker — the user learns nothing by flipping between them. Each variant must be a direction you could defend shipping on its own, exploring a genuinely different answer to the same brief.
 
-Divergence is not an excuse to drop the craft bar. Every variant individually meets Emil Kowalski's standards — right easing (`ease-out` on entrances, never `ease-in`), sub-300ms UI motion, correct `transform-origin`, `transform`/`opacity` only, reduced-motion handled. A sloppy variant doesn't widen the exploration; it just loses on execution and teaches nothing about the direction it represents.
+Divergence is not an excuse to drop the craft bar. Every variant individually meets Emil Kowalski's standards — right easing (`ease-out` on entrances, never `ease-in`), sub-300ms UI motion (modals, drawers, sheets, and toasts excepted), correct `transform-origin`, `transform`/`opacity` preferred (clip-path and measured-height accordions excepted), reduced-motion handled. A sloppy variant doesn't widen the exploration; it just loses on execution and teaches nothing about the direction it represents.
 
 ## Hard Rules
 
@@ -73,6 +73,8 @@ Close with where the picker is running (URL or file path) and the keys to flip.
 ### Phase 6 — Record the pick
 
 When the user picks: record the winner's name, axis, and the user's reason. When a calling playbook names a destination, such as a running prototype, move the winner there. Otherwise leave it in the prototype surface. Do not integrate it into production code. If the user instead wants another round, keep the harness and run Phase 3 again, diverging *around* the direction they gravitated to.
+
+**Completion criterion:** the pick is recorded (the winner, its axis, and the user's reason), the winner sits where the calling playbook named or in the prototype surface, and the losing variants are deleted (or kept on request).
 
 ## Invocation Variants
 
