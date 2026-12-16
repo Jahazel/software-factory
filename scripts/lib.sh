@@ -275,6 +275,71 @@ settle_resolve() {
   echo "PR #$pr: resolve worker did not finish; added agent:blocked"
 }
 
+# Prints the "## Problem" and "## Summary" sections of the PR body on stdin, each under a "####"
+# heading, or nothing when the body has neither.
+pr_intent() {
+  tr -d '\r' | awk '
+    /^##[ \t]+/ { name = $0; sub(/^##[ \t]+/, "", name); sub(/[ \t]+$/, "", name)
+      keep = (name == "Problem" || name == "Summary"); if (keep) print "#### " name; next }
+    keep { print }'
+}
+
+# Prints, as Markdown, each file that conflicts when main ref $2 merges into the HEAD of git
+# worktree $1, with the PRs that changed it on main since the merge base, and each PR's title,
+# Problem, and Summary. Returns 1 when git or GitHub cannot answer.
+main_prs_for_conflicts() {
+  local dir="$1" main="$2" base files status=0 file shas sha prs n listed json intent
+  local -A pr_titles=() pr_intents=() commit_prs=()
+  local -a order=()
+  base=$(git -C "$dir" merge-base HEAD "$main") || return 1
+  files=$(git -C "$dir" -c core.quotePath=false merge-tree --write-tree --name-only --no-messages "$main" HEAD) || status=$?
+  [ "$status" -le 1 ] || return 1
+  files=$(tail -n +2 <<<"$files" | awk 'NF && !seen[$0]++')
+  echo "# Main PRs that changed each conflicted file"
+  echo
+  if [ -z "$files" ]; then
+    echo "Merging main into this branch conflicts in no file."
+    return 0
+  fi
+  echo "Merging main into this branch conflicts in these files. Under each file are the PRs merged into main since the branch's merge base \`${base:0:12}\` that changed it. The PRs' Problem and Summary follow the list."
+  while IFS= read -r file; do
+    echo
+    echo "## \`$file\`"
+    echo
+    shas=$(git -C "$dir" log --format=%H "$base..$main" -- "$file") || return 1
+    listed=" "
+    for sha in $shas; do
+      if [ -z "${commit_prs[$sha]+set}" ]; then
+        commit_prs[$sha]=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" \
+          --jq '[.[] | select(.merged_at != null and .base.ref == "main") | .number] | join(" ")') || return 1
+      fi
+      prs=${commit_prs[$sha]}
+      if [ -z "$prs" ]; then
+        echo "- Commit \`${sha:0:12}\`, in no PR: $(git -C "$dir" log -1 --format=%s "$sha")"
+        continue
+      fi
+      for n in $prs; do
+        [[ "$listed" != *" $n "* ]] || continue
+        listed+="$n "
+        if [ -z "${pr_titles[$n]+set}" ]; then
+          json=$(gh pr view "$n" --repo "$GITHUB_REPOSITORY" --json title,body) || return 1
+          pr_titles[$n]=$(jq -r .title <<<"$json")
+          pr_intents[$n]=$(jq -r '.body // ""' <<<"$json" | pr_intent)
+          order+=("$n")
+        fi
+        echo "- PR #$n: ${pr_titles[$n]}"
+      done
+    done
+  done <<<"$files"
+  for n in ${order[@]+"${order[@]}"}; do
+    echo
+    echo "### PR #$n: ${pr_titles[$n]}"
+    echo
+    intent=${pr_intents[$n]}
+    if [ -n "$intent" ]; then echo "$intent"; else echo "Its body has no Problem or Summary section. Read it with \`gh pr view $n\`."; fi
+  done
+}
+
 # The caller's workflow file, such as factory-orchestrator.yml. Inside a called workflow,
 # GITHUB_WORKFLOW_REF names the caller.
 caller_file() {

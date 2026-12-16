@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Usage: prepare-issue.sh <issue> <out-file> <worktree> [<branch>]
 # Run inside the project checkout with GH_TOKEN, GITHUB_REPOSITORY, GITHUB_REPOSITORY_OWNER, and
-# GITHUB_RUN_ID.
+# GITHUB_RUN_ID. With MODE=resolve, the issue file also lists the main PRs that changed each file
+# that conflicts when origin/main merges into <branch>.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 issue="$1"
@@ -32,6 +33,14 @@ fi
 if [ -n "$existing" ]; then
   github_git fetch --quiet origin "+refs/heads/$existing:refs/remotes/origin/$existing"
   git worktree add --quiet -b "$existing" "$worktree" "origin/$existing"
+  if [ "${MODE:-}" = resolve ]; then
+    if ! prs=$(main_prs_for_conflicts "$worktree" origin/main); then
+      prs="# Main PRs that changed each conflicted file
+
+The factory could not list them. Find them as \"Merge the newest main\" says."
+    fi
+    printf '\n%s\n' "$prs" >> "$out"
+  fi
   echo "$existing"
   exit 0
 fi
