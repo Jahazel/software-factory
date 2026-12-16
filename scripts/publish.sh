@@ -163,23 +163,32 @@ linked_issues() {
         then .number else "\(.repository.owner.login)/\(.repository.name)#\(.number)" end'
 }
 
-# File $2 holds one "<n><tab><title>" line per filed issue. Longest titles go first, and a copy
-# that already follows #<digits> is skipped, so a title that starts another numbers only its own.
+# File $2 holds one "<n><tab><title>" line per filed issue. Each line of the report is read left to
+# right; at each spot the longest title that starts there wins and the scan moves past it, so a
+# title inside another title is never numbered. A title that already follows #<digits> keeps it.
 number_titles() {
-  local report="$1" n title text out pre orig
-  text=$(<"$report")
-  orig=$text
-  while IFS=$'\t' read -r n title; do
-    out=""
-    while [[ "$text" == *"$title"* ]]; do
-      # Quoted, the title is plain text: no glob, and bash 5.2 does not expand & to the match.
-      pre=${text%%"$title"*}
-      text=${text#*"$title"}
-      if [[ "$pre" =~ \#[0-9]+\ $ ]]; then out+="$pre$title"; else out+="$pre#$n $title"; fi
-    done
-    text="$out$text"
-  done < <(awk -F'\t' '{ print length($2) "\t" $0 }' "$2" | sort -rn | cut -f2-)
-  [ "$text" = "$orig" ] || printf '%s\n' "$text" >"$report"
+  local numbered
+  [ -s "$2" ] || return 0
+  numbered=$(mktemp)
+  if awk -F'\t' '
+    NR == FNR { k++; n[k] = $1; t[k] = substr($0, length($1) + 2); next }
+    {
+      line = $0; out = ""
+      while (1) {
+        at = 0
+        for (i = 1; i <= k; i++) { p = index(line, t[i]); if (p && (!at || p < at)) { at = p; best = i } }
+        if (!at) break
+        pre = substr(line, 1, at - 1)
+        if (pre !~ /#[0-9]+ $/) { pre = pre "#" n[best] " "; changed = 1 }
+        out = out pre t[best]
+        line = substr(line, at + length(t[best]))
+      }
+      print out line
+    }
+    END { exit !changed }
+  ' <(awk -F'\t' '{ print length($0) - length($1) "\t" $0 }' "$2" | sort -rn | cut -f2-) "$1" >"$numbered"; then
+    cp "$numbered" "$1"
+  fi
 }
 
 # Files the gardener issue in file $1. The file name, not the agent's labels line, sets its kind:

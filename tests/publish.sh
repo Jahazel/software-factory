@@ -409,8 +409,10 @@ printf '## Issues filed\n\n- refactor(z): not filed this pass\n- #%s refactor(a)
 check "titles the report leaves out change nothing, and a title it holds gets its number" 'cmp -s "$work/expected.md" "$GH_LOG.report"'
 garden; rm -f "$GH_LOG.n"
 garden_issue 2 "refactor(a): one module and more" gardening:refactor-idea $'**Type:** Refactor idea.\n**Rank:** 2 of 3 · **Strength:** Worth exploring'
-report $'- refactor(a): one module\n- refactor(a): one module and more'
+garden_issue retro-2 "[skills] chore(tests): drop old copies later" gardening:retro '**Type:** Retro finding.'
+report $'- refactor(a): one module\n- refactor(a): one module and more\n- chore(tests): drop old copies\n- [skills] chore(tests): drop old copies later'
 REPORT=true PROMPT=gardener.md run
-printf '## Issues filed\n\n- #%s refactor(a): one module\n- #%s refactor(a): one module and more\n' "$(number "refactor(a): one module")" "$(number "refactor(a): one module and more")" > "$work/expected.md"
-check "a title that starts another title numbers only its own entry" 'cmp -s "$work/expected.md" "$GH_LOG.report"'
+printf '## Issues filed\n\n- #%s refactor(a): one module\n- #%s refactor(a): one module and more\n- #%s chore(tests): drop old copies\n- #%s [skills] chore(tests): drop old copies later\n' \
+  "$(number "refactor(a): one module")" "$(number "refactor(a): one module and more")" "$(number "chore(tests): drop old copies")" "$(number "[skills] chore(tests): drop old copies later")" > "$work/expected.md"
+check "a title inside another title numbers only its own entry" 'cmp -s "$work/expected.md" "$GH_LOG.report"'
 exit "$fails"
