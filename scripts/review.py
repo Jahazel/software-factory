@@ -170,7 +170,7 @@ def main():
             while True:
                 elapsed = time.monotonic() - started
                 if elapsed >= limit:
-                    status["reason"] = "Review time limit reached; open a draft PR and retain findings."
+                    status["reason"] = "Review time limit reached."
                     break
                 if all(process.poll() is not None for process in processes):
                     break

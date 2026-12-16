@@ -53,7 +53,8 @@ A zero exit means the reports completed; it does not mean their findings passed.
 
 A resolve worker runs `resolve --conflicted FILE...` instead of `initial`. Its
 reviewers report only defects that the merge resolution brings in. A `fix` round
-may follow it.
+may follow it. When a resolve round is incomplete, the resolve worker blocks instead of
+opening a draft PR, as its prompt says.
 
 ## Findings and two fix rounds
 

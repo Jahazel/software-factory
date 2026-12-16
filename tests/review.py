@@ -228,6 +228,7 @@ class ReviewCLI(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.status()["status"], "incomplete")
         self.assertIn("time limit", self.status()["reason"])
+        self.assertNotIn("draft", result.stdout)
         self.assertIn("partial finding", (self.root / "reports/round-1/spec.json").read_text())
         self.assertNotEqual(self.run_round("fix").returncode, 0)
         time.sleep(1.6)
