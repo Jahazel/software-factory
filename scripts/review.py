@@ -62,12 +62,13 @@ def build_prompts(kind, base, head, issue, context, previous):
              "direct effects, and check whether the previous findings are resolved."
              if kind == "fix" else "Review the whole change.")
     shared = [f"## Change\n\n{focus}\n\nDiff: `git diff {base}..{head}`\n\nCommits:\n{commits}\n",
-              SCOPE, f"## Issue\n\n{issue}"]
+              SCOPE]
     if previous:
         shared.append("## Previous round findings\n\n" + "\n\n".join(
             f"### {AXES[axis][0]}\n\n{report_text(previous / f'{axis}.json')}" for axis in AXES))
     if context:
         shared.append(f"## Notes from the worker\n\n{context}")
+    shared.append(f"## Issue\n\nThe issue file follows to the end of this prompt.\n\n{issue}")
     return {axis: f"# {title} review\n\nYou are the {title} reviewer. {task}\n\n" + "\n".join(shared)
             for axis, (title, task) in AXES.items()}
 
