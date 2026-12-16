@@ -1,6 +1,6 @@
 # Step tracking
 
-Use `python3 <router>/scripts/steps.py init --playbook <playbook.md> --output <task>/steps.json` when selecting a playbook. Keep task-specific work in the checklist after the copied steps. Create a separate record for a nested playbook. Give each record one writer.
+Use `python3 <router>/scripts/steps.py init --playbook <playbook.md> --output <task>/steps.json` when selecting a playbook. Completed, reused, and substituted steps need at least one evidence file: `--evidence <file>` with `set`, or an `evidence` array in a batch. Write the proof file before recording the step; `init` repeats this rule. Keep task-specific work in the checklist after the copied steps. Create a separate record for a nested playbook. Give each record one writer.
 
 Group known results at a work boundary with `steps.py batch <record> --updates <updates.json>`. Record blockers when discovered. Each array entry has its own `step`, `state`, and `reason`. Add `evidence` as an array of proof file paths, and `coverage` and `limits` for substitutions. Paths resolve from the command's working directory.
 
@@ -11,7 +11,7 @@ Group known results at a work boundary with `steps.py batch <record> --updates <
 ]
 ```
 
-The tool validates the whole batch before saving once. Invalid batches leave the record unchanged. Single updates still use `steps.py set <record> --step <number> --state <state> --reason <reason>`, with `--evidence <file>` for each proof file. Successful updates print a short confirmation. Full step details remain in the record and `check` output. Native task lists can point to the record rather than repeat its evidence notes.
+The tool validates the whole batch before saving once. Invalid batches leave the record unchanged. A refusal for missing evidence names each step that lacks it and prints a working `set` command. Single updates still use `steps.py set <record> --step <number> --state <state> --reason <reason>`, with `--evidence <file>` for each proof file. Successful updates print a short confirmation. Full step details remain in the record and `check` output. Native task lists can point to the record rather than repeat its evidence notes.
 
 The tool keeps the step text and file hashes. Use task-local, safe evidence files. Name only final files that will not change as evidence, such as a test result or a review resolution. Put notes and other facts in the reason.
 
