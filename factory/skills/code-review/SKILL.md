@@ -5,43 +5,43 @@ description: Review a factory change against its issue and applicable repository
 
 # Factory code review
 
-Use the originating issue and its parent as the spec. Use the supplied fixed point,
-or `git merge-base HEAD origin/main`. Confirm it resolves and that the committed
-diff is nonempty. Keep the small, low-risk review exemption in the router.
+Use the originating issue and its parent as the spec; the worker's issue file holds
+both. Use the supplied fixed point, or `git merge-base HEAD origin/main`. The
+supervisor confirms it resolves and that the committed diff is nonempty. Keep the
+small, low-risk review exemption in the router.
 
 ## Scope and prompts
 
-Write two prompt files for independent reviewers. Each must include the diff
-command, commit list, issue requirements, relevant repository instruction paths,
-and these scope rules:
+The supervisor writes both reviewer prompts. Each holds the diff command and commit
+list from the review base, the issue file, and the scope rules: the change must meet
+the issue; defects it introduces count; pre-existing defects, unrelated cleanup,
+optional improvements, and style stay out and go under Open items. The Standards
+reviewer checks documented standards in changed code where a violation affects this
+issue. The Spec reviewer checks missing requirements, incorrect behavior, and scope
+creep. Do not write prompt files.
 
-- Check whether the change meets the issue and introduces defects. Trace affected
-  callers when needed to prove a regression caused by the change.
-- Report actionable findings with file and line, evidence, impact, and the issue
-  requirement or changed behavior it violates.
-- Exclude pre-existing defects, unrelated cleanup, optional improvements, and style
-  preferences. Mention an unrelated discovery only under Open items; it cannot
-  block this issue or trigger a fix or another review round.
-- Stay read-only. Use tools to inspect and reproduce claims. Return a report under
-  400 words. Run no nested reviewers or review skill.
-
-The Standards prompt checks applicable documented standards in changed code where
-a violation affects this issue's correctness or required conventions. The Spec
-prompt checks missing requirements, incorrect behavior, and scope creep.
+Pass only what the supervisor cannot know, in one Markdown file given with
+`--context`, such as the files that conflicted in a merge or a pattern you picked.
 
 ## Run the round
 
 Run both axes through the supervisor, in the foreground:
 
 ```bash
-python3 "$FACTORY_REVIEW_RUNNER" initial /absolute/standards.md /absolute/spec.md
+python3 "$FACTORY_REVIEW_RUNNER" initial
 ```
+
+The review base defaults to `git merge-base HEAD origin/main`. Use `--base REF` to
+review from another fixed point. The issue file defaults to `issue.md` beside
+`$FACTORY_REVIEW_DIR`; `--issue FILE` overrides it. The supervisor refuses a base
+that does not resolve, an empty diff, or a missing file before it starts the round,
+so a refusal uses no round.
 
 The command starts fresh Claude Opus 5.5 processes at high effort. Both axes share
 one round timer. It warns at five minutes and stops both process groups at ten
 minutes. It retains prompts, JSON reports (including usage), errors, and elapsed
-time under `$FACTORY_REVIEW_DIR`. Read reports only after the command exits.
-Use actual process handles through this command to wait for completion.
+time under `$FACTORY_REVIEW_DIR`. When it exits, it prints the Standards report,
+the Spec report, and a final status line. Read them there; do not parse the JSON.
 
 A nonzero exit means incomplete review. Follow the worker's draft PR path. Preserve
 available findings. Incomplete review is never a pass and has no automatic retry.
@@ -54,13 +54,15 @@ or missing issue requirements. A serious finding breaks behavior, loses data,
 affects security/privacy/money/authentication, or misses a spec requirement.
 Keep unrelated discoveries in Open items without fixing them.
 
-When a serious finding needs fixes, make and verify them, commit, then write two
-new prompts containing the previous findings and the diff since the commit the
-previous round reviewed (`head` in its `status.json`). Focus on those fixes and their direct effects. Run:
+When a serious finding needs fixes, make and verify them, commit, then run:
 
 ```bash
-python3 "$FACTORY_REVIEW_RUNNER" fix /absolute/standards-fix.md /absolute/spec-fix.md
+python3 "$FACTORY_REVIEW_RUNNER" fix
 ```
+
+A fix round reviews the diff since the commit the previous round reviewed, and its
+prompts carry the previous round's reports. To review the whole branch again, such
+as after a merge, pass `--base "$(git merge-base HEAD origin/main)"`.
 
 Run at most two fix rounds. When the second fix round still reports serious
 findings, run no fourth round. Follow the worker's draft PR path: list the remaining
