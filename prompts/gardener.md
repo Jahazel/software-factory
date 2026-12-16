@@ -120,7 +120,7 @@ Write the report to `{{OUTBOX}}/report.md`. The factory makes it the body of iss
 - `What the gardener changed`: the pattern the PR blocks and how, or `No PR.` with the reason.
 - `What slowed the agents`: the retro lens's findings in plain words, with the runs they came from, or `No transcripts in the window.`
 - `Follow-up backlog`: the backlog lens's three groups, **Fix soon**, **Maybe**, and **Drop**, with `None.` under an empty group, or `No new backlog items.` Link each backlog issue it read.
-- `Issues filed`: three groups, `Cleanup (starts after the PR merges)`, `Refactor ideas`, and `Retro findings (your decision)`. List the refactor ideas in rank order, each as `#<n> <title>` with its strength and whether it starts on its own, and mark rank 1 as the top recommendation.
+- `Issues filed`: three groups, `Cleanup (starts after the PR merges)`, `Refactor ideas`, and `Retro findings (your decision)`. Write each issue by its exact title from its issue file, with no number: the factory files the issues after you stop, then writes `#<n> ` before each title in the report. List the refactor ideas in rank order, each with its strength and whether it starts on its own, and mark rank 1 as the top recommendation.
 
 ## 7. Open the PR, or close the report
 
