@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+unset BRANCH MODE PROMPT START_LABEL
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -19,6 +20,7 @@ case "$*" in
   "issue list "*"--label gardening:refactor-idea"*) echo "${IDEAS:-[]}" ;;
   "issue list "*"--label follow-up-backlog"*) echo "${BACKLOG:-}" ;;
   "issue pin"*) ;;
+  "issue edit 12 "*"--body-file "*) cp "$(sed -n 's/.*--body-file \([^ ]*\).*/\1/p' <<<"$*")" "$GH_LOG.report" ;;
   "issue view 80 "*"--json body"*) printf '**Type:** Refactor idea.\n**Rank:** 3 of 3 · **Strength:** Speculative\n' ;;
   "issue list "*) echo "${ISSUES:-[]}" ;;
   "issue create"*) n=$(( $(cat "$GH_LOG.n" 2>/dev/null || echo 59) + 1 )); echo "$n" > "$GH_LOG.n"; echo "https://github.com/o/r/issues/$n" ;;
@@ -386,4 +388,23 @@ check "a reused idea starts from the filed issue's strength, not the outbox's" '
 garden; rm -f "$GH_LOG.n"
 CLEANUPS='[{"number":70,"title":"chore(tests): drop old copies"}]' DEPS=12 EVENTS='[{"id":5,"event":"labeled","label":{"name":"ready-for-agent"}},{"id":6,"event":"unlabeled","label":{"name":"ready-for-agent"}}]' REPORT=true PROMPT=gardener.md START_LABEL=ready-for-agent run
 check "a reused issue that had the start label before does not get it again" '! grep -q "issue edit 70 " "$GH_LOG" && grep -q "#70 had ready-for-agent before" "$work/run.log"'
+report() { printf '## Issues filed\n\n%s\n' "$1" > "$work/out/report.md"; rm -f "$GH_LOG.report"; }
+
+garden; rm -f "$GH_LOG.n"
+garden_issue retro-2 '[skills] a/b & c.* \1 $x' gardening:retro '**Type:** Retro finding.'
+report $'- refactor(a): one module, Strong\n- chore(tests): drop old copies\n- [skills] a/b & c.* \\1 $x'
+REPORT=true PROMPT=gardener.md run
+r1=$(number "refactor(a): one module"); c=$(number "chore(tests): drop old copies"); rt=$(number '[skills] a/b & c.* \1 $x')
+check "the report names each filed issue by its number, even with sed and regex characters in the title" 'grep -qxF -- "- #$r1 refactor(a): one module, Strong" "$GH_LOG.report" && grep -qxF -- "- #$c chore(tests): drop old copies" "$GH_LOG.report" && grep -qxF -- "- #$rt [skills] a/b & c.* \\1 \$x" "$GH_LOG.report"'
+
+garden; rm -f "$GH_LOG.n"
+report '- refactor(a): one module'
+IDEAS='[{"number":80,"title":"refactor(a): one module"}]' REPORT=true PROMPT=gardener.md run
+check "the report names a reused issue by its existing number" 'grep -qxF -- "- #80 refactor(a): one module" "$GH_LOG.report"'
+
+garden; rm -f "$GH_LOG.n"
+report $'- refactor(z): not filed this pass\n- refactor(a): one module'
+REPORT=true PROMPT=gardener.md run
+printf '## Issues filed\n\n- refactor(z): not filed this pass\n- #%s refactor(a): one module\n' "$(number "refactor(a): one module")" > "$work/expected.md"
+check "titles the report leaves out change nothing, and a title it holds gets its number" 'cmp -s "$work/expected.md" "$GH_LOG.report"'
 exit "$fails"

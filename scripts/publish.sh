@@ -163,12 +163,21 @@ linked_issues() {
         then .number else "\(.repository.owner.login)/\(.repository.name)#\(.number)" end'
 }
 
+number_title() {
+  local file="$1" n="$2" title="$3" text
+  text=$(<"$file")
+  [[ "$text" == *"$title"* && "$text" != *"#$n $title"* ]] || return 0
+  # Quoted, the pattern and replacement are plain text: no glob, and bash 5.2 does not expand & to the match.
+  printf '%s\n' "${text//"$title"/"#$n $title"}" >"$file"
+}
+
 # Files the gardener issue in file $1. The file name, not the agent's labels line, sets its kind:
 # cleanup.md, 1.md to 3.md for refactor ideas, retro-1.md to retro-3.md; any other name is skipped.
 # $2 is the gardening PR's number, or empty when the pass opened none. A retro issue also gets
 # ready-for-human. With START_LABEL set, a cleanup issue waits for the report issue, which the
 # gardening PR closes, and then starts; a refactor idea rated Strong or Worth exploring starts now.
 # An open issue of the same kind with the same title is reused, so a retry finishes the link and the label.
+# $3, when set, is the report file: number_title writes the issue's number before its title there.
 create_issue() {
   local title kind labels=() body n start="" reused="" had
   case "${1##*/}" in
@@ -197,6 +206,7 @@ create_issue() {
     # The strength that starts a reused idea comes from the filed issue, not from this outbox.
     gh issue view "$n" --repo "$repo" --json body --jq .body >"$body" || return 1
   fi
+  [ -z "${3:-}" ] || number_title "$3" "$n" "$title"
   [ -n "${START_LABEL:-}" ] || return 0
   if [ "$kind" = gardening:cleanup ] && [ -n "$2" ]; then
     if ! gh api "repos/$repo/issues/$n/dependencies/blocked_by" --jq '.[].number' | grep -qx "$ISSUE"; then
@@ -295,8 +305,10 @@ if [ -f "$outbox/pr.md" ]; then
   fi
 fi
 if [ "$PROMPT" = gardener.md ]; then
-  for f in "$outbox"/issues/*.md; do [ ! -f "$f" ] || create_issue "$f" "${pr:-}"; done
-  [ ! -f "$outbox/report.md" ] || gh issue edit "$ISSUE" --repo "$repo" --body-file "$outbox/report.md" >/dev/null
+  report=""
+  if [ -f "$outbox/report.md" ]; then report=$(mktemp); cp "$outbox/report.md" "$report"; fi
+  for f in "$outbox"/issues/*.md; do [ ! -f "$f" ] || create_issue "$f" "${pr:-}" "$report"; done
+  [ -z "$report" ] || gh issue edit "$ISSUE" --repo "$repo" --body-file "$report" >/dev/null
   if [ -f "$outbox/backlog-summary.md" ]; then
     n=$(backlog_issue) || exit 1
     if [ -n "$n" ]; then
