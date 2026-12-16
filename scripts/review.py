@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import fcntl
 import json
 import os
@@ -18,10 +19,69 @@ def stop(process):
     process.wait()
 
 
+SCOPE = """\
+## Scope rules
+
+- Check whether the change meets the issue and introduces defects. Trace affected
+  callers when needed to prove a regression caused by the change.
+- Report actionable findings with file and line, evidence, impact, and the issue
+  requirement or changed behavior it violates.
+- Exclude pre-existing defects, unrelated cleanup, optional improvements, and style
+  preferences. Mention an unrelated discovery only under Open items; it cannot
+  block this issue or trigger a fix or another review round.
+- Stay read-only. Use tools to inspect and reproduce claims. Return a report under
+  400 words. Run no nested reviewers or review skill.
+"""
+
+AXES = {
+    "standards": ("Standards", "Check applicable documented standards in the changed code "
+                  "where a violation affects this issue's correctness or required conventions. "
+                  "Read the repository's instruction files (AGENTS.md, CLAUDE.md, README.md, "
+                  "and the files they point to) that apply to the changed paths."),
+    "spec": ("Spec", "Check the change against the issue below for missing requirements, "
+             "incorrect behavior, and scope creep."),
+}
+
+
+def git(*args):
+    result = subprocess.run(["git", *args], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def report_text(path):
+    raw = path.read_text() if path.exists() else ""
+    try:
+        return json.loads(raw).get("result") or raw
+    except (ValueError, AttributeError):
+        return raw
+
+
+def build_prompts(kind, base, head, issue, context, previous):
+    commits = git("log", "--format=- %h %s", f"{base}..{head}")
+    focus = ("This is a fix round. Review the fixes since the last reviewed commit and their "
+             "direct effects, and check whether the previous findings are resolved."
+             if kind == "fix" else "Review the whole change.")
+    shared = [f"## Change\n\n{focus}\n\nDiff: `git diff {base}..{head}`\n\nCommits:\n{commits}\n",
+              SCOPE]
+    if previous:
+        shared.append("## Previous round findings\n\n" + "\n\n".join(
+            f"### {AXES[axis][0]}\n\n{report_text(previous / f'{axis}.json')}" for axis in AXES))
+    if context:
+        shared.append(f"## Notes from the worker\n\n{context}")
+    shared.append(f"## Issue\n\nThe issue file follows to the end of this prompt.\n\n{issue}")
+    return {axis: f"# {title} review\n\nYou are the {title} reviewer. {task}\n\n" + "\n".join(shared)
+            for axis, (title, task) in AXES.items()}
+
+
 def main():
-    if len(sys.argv) != 4 or sys.argv[1] not in ("initial", "fix"):
-        sys.exit("Usage: review.py initial|fix STANDARDS_PROMPT SPEC_PROMPT")
-    prompts = [Path(path).read_text() for path in sys.argv[2:]]
+    parser = argparse.ArgumentParser(description="Run one bounded review round.")
+    parser.add_argument("kind", choices=("initial", "fix"))
+    parser.add_argument("--base", help="review base; default: merge-base with origin/main "
+                        "for initial, the previous round's head for fix")
+    parser.add_argument("--issue", type=Path, help="issue file; default: issue.md beside "
+                        "$FACTORY_REVIEW_DIR")
+    parser.add_argument("--context", type=Path, help="extra notes for both reviewers")
+    args = parser.parse_args()
     root = Path(os.environ["FACTORY_REVIEW_DIR"])
     root.mkdir(parents=True, exist_ok=True)
     with (root / "lock").open("w") as lock:
@@ -30,17 +90,32 @@ def main():
         except BlockingIOError:
             sys.exit("Review incomplete: another round is running.")
         rounds = sorted(root.glob("round-*"))
-        if len(rounds) >= 3 or (sys.argv[1] == "initial") != (len(rounds) == 0):
+        if len(rounds) >= 3 or (args.kind == "initial") != (len(rounds) == 0):
             sys.exit("Review incomplete: initial review plus two fix rounds only.")
-        if rounds:
-            previous = json.loads((rounds[-1] / "status.json").read_text())
-            if previous["status"] != "completed":
+        previous = rounds[-1] if rounds else None
+        base = args.base
+        if previous:
+            last = json.loads((previous / "status.json").read_text())
+            if last["status"] != "completed":
                 sys.exit("Review incomplete: a failed or interrupted round cannot retry.")
+            base = base or last["head"]
+        base = base or git("merge-base", "HEAD", "origin/main") or "origin/main"
+        base = git("rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
+        if not base:
+            sys.exit("Review not started: the review base does not resolve.")
+        head = git("rev-parse", "HEAD")
+        if not git("diff", "--name-only", base, head):
+            sys.exit(f"Review not started: no committed change since {base}.")
+        issue_path = args.issue or root.parent / "issue.md"
+        try:
+            issue = issue_path.read_text()
+            context = args.context.read_text() if args.context else ""
+        except OSError as error:
+            sys.exit(f"Review not started: {error}")
+        prompts = build_prompts(args.kind, base, head, issue, context, previous)
         directory = root / f"round-{len(rounds) + 1}"
         directory.mkdir()
-        head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
-        status = {"status": "incomplete", "kind": sys.argv[1],
-                  "head": head.stdout.strip() if head.returncode == 0 else None}
+        status = {"status": "incomplete", "kind": args.kind, "base": base, "head": head}
         status_path = directory / "status.json"
         status_path.write_text(json.dumps(status) + "\n")
         processes = []
@@ -50,7 +125,7 @@ def main():
         limit = float(os.environ.get("FACTORY_REVIEW_LIMIT_SECONDS", "600"))
         warned = False
         try:
-            for axis, prompt in zip(("standards", "spec"), prompts):
+            for axis, prompt in prompts.items():
                 output = (directory / f"{axis}.json").open("w")
                 outputs.append(output)
                 error = (directory / f"{axis}.stderr").open("w")
@@ -97,6 +172,8 @@ def main():
                 output.close()
             status["elapsed_seconds"] = round(time.monotonic() - started, 3)
             status_path.write_text(json.dumps(status) + "\n")
+        for axis, (title, _) in AXES.items():
+            print(f"## {title} report\n\n{report_text(directory / f'{axis}.json').strip()}\n")
         print(json.dumps({**status, "reports": str(directory)}), flush=True)
         return 0 if status["status"] == "completed" else 1
 
