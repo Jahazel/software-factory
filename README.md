@@ -72,8 +72,8 @@ When main moves, the orchestrator merges it into each open factory PR. Every con
 resolve worker. Before it starts, the factory lists each conflicted file with the PRs merged into
 main since the branch's merge base that changed it, and each PR's `Problem` and `Summary`, so the
 worker reads what main meant before it chooses a side. It follows the same steps, reviews only what
-the resolution changed, and blocks the PR when it cannot finish. So a conflict on the deny list with no rule costs one resolve worker run
-before the PR blocks. `AGENT_CONFLICTS` names the migration folders: the orchestrator checks them
+the resolution changed, and blocks the PR when it cannot finish. So a conflict on the deny list with
+no rule costs one resolve worker run before the PR blocks. `AGENT_CONFLICTS` names the migration folders: the orchestrator checks them
 for repeated migration numbers, and the planner ignores overlaps there. The publish job's refusals
 stay as they are.
 
