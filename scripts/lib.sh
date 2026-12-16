@@ -192,11 +192,11 @@ plan_decisions() {
     | ($ignore | split(" ") | map(select(. != ""))) as $prefixes
     | ($busy | map(.pr | select(. != null))) as $prs
     | ($busy | map(.issue)) as $issues
-    | def open_pr: test("^PR #[0-9]+$") and (.[4:] | tonumber) as $p | $prs | any(. == $p);
-      def busy_issue: test("^#[0-9]+$") and (.[1:] | tonumber) as $m | $issues | any(. == $m);
-      def earlier_candidate($n; $held): test("^#[0-9]+$") and (.[1:] | tonumber) as $m
+    | def open_pr: test("^PR #[0-9]+$") and ((.[4:] | tonumber) as $p | $prs | any(. == $p));
+      def busy_issue: test("^#[0-9]+$") and ((.[1:] | tonumber) as $m | $issues | any(. == $m));
+      def earlier_candidate($n; $held): test("^#[0-9]+$") and ((.[1:] | tonumber) as $m
         | ($cands | index($m)) as $at
-        | $at != null and $at < ($cands | index($n)) and ($held | any(. == $m) | not);
+        | $at != null and $at < ($cands | index($n)) and ($held | any(. == $m) | not));
       def outside_agent_conflicts: . as $f | $prefixes | any(. as $p | $f | startswith($p)) | not;
     (if $dry then {decision: "would start", reason: "would add agent:in-progress and start a worker"}
      else {decision: "start", reason: "claims it and starts a worker"} end) as $start
