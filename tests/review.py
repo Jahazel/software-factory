@@ -57,9 +57,9 @@ class ReviewCLI(unittest.TestCase):
                     "FACTORY_REVIEW_LIMIT_SECONDS": "2",
                     "REVIEW_TEST_SURVIVOR": str(self.root / "survivor")}
 
-    def git(self, *args):
+    def git(self, *args, check=True):
         result = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-                                cwd=self.repo, capture_output=True, text=True, check=True)
+                                cwd=self.repo, capture_output=True, text=True, check=check)
         return result.stdout.strip()
 
     def commit(self, subject):
@@ -148,6 +148,61 @@ class ReviewCLI(unittest.TestCase):
         self.assertIn(f"git diff {self.base}..", self.prompt("spec", 2))
         self.assertIn("add the widget", self.prompt("spec", 2))
 
+    def test_conflicted_files_review_the_whole_branch_after_the_merge(self):
+        self.assertEqual(self.run_round().returncode, 0)
+        self.git("checkout", "-q", "-b", "main", self.base)
+        main = self.commit("main changes the widget")
+        self.git("update-ref", "refs/remotes/origin/main", main)
+        self.git("checkout", "-q", "work")
+        self.git("merge", "-q", "origin/main", check=False)
+        (self.repo / "widget.txt").write_text("base commit\nadd the widget\nmain changes the widget\n")
+        self.git("add", "widget.txt")
+        self.git("commit", "-q", "--no-edit")
+        merge = self.git("rev-parse", "HEAD")
+        result = self.run_round("fix", "--conflicted", "widget.txt", "other.txt")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        for axis in ("standards", "spec"):
+            prompt = self.prompt(axis, 2)
+            self.assertIn(f"git diff {main}..{merge}", prompt)
+            self.assertIn("add the widget", prompt)
+            self.assertIn("- `widget.txt`\n- `other.txt`", prompt)
+            self.assertIn(f"git diff {merge[:7]}^1 {merge[:7]} -- widget.txt other.txt", prompt)
+            self.assertIn("keeps what both this branch and main meant", prompt)
+            self.assertIn("after a merge of main. Review the whole change", prompt)
+        self.assertIn("Fix round 2 completed", result.stdout.strip().splitlines()[-2])
+
+    def test_incomplete_summary_leaves_the_next_step_to_the_prompt(self):
+        self.env.update(REVIEW_TEST_MODE="failure")
+        result = self.run_round("resolve", "--conflicted", "widget.txt")
+        self.assertNotEqual(result.returncode, 0)
+        summary = result.stdout.strip().splitlines()[-2]
+        self.assertIn("Resolve round 1 incomplete:", summary)
+        self.assertNotIn("draft", summary)
+
+    def test_resolve_round_reviews_only_the_resolution(self):
+        self.assertNotEqual(self.run_round("resolve").returncode, 0)
+        self.assertFalse(list((self.root / "reports").glob("round-*")))
+        result = self.run_round("resolve", "--conflicted", "widget.txt")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        prompt = self.prompt("spec")
+        self.assertIn(f"git diff {self.base}..", prompt)
+        self.assertIn("report only defects that the resolution brings in", prompt)
+        self.assertIn("- `widget.txt`", prompt)
+        self.assertNotEqual(self.run_round("initial").returncode, 0)
+        self.commit("fix the resolution")
+        self.assertEqual(self.run_round("fix").returncode, 0)
+
+    def test_an_uncommitted_merge_is_refused(self):
+        self.git("checkout", "-q", "-b", "main", self.base)
+        main = self.commit("main changes the widget")
+        self.git("update-ref", "refs/remotes/origin/main", main)
+        self.git("checkout", "-q", "work")
+        self.git("merge", "-q", "origin/main", check=False)
+        result = self.run_round("initial", "--conflicted", "widget.txt")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("commit the merge", result.stderr)
+        self.assertFalse(list((self.root / "reports").glob("round-*")))
+
     def test_refusals_do_not_use_a_round(self):
         cases = [("--base", "no-such-ref"), ("--base", "HEAD"),
                  ("--issue", str(self.root / "missing.md")),
@@ -173,6 +228,7 @@ class ReviewCLI(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.status()["status"], "incomplete")
         self.assertIn("time limit", self.status()["reason"])
+        self.assertNotIn("draft", result.stdout)
         self.assertIn("partial finding", (self.root / "reports/round-1/spec.json").read_text())
         self.assertNotEqual(self.run_round("fix").returncode, 0)
         time.sleep(1.6)
