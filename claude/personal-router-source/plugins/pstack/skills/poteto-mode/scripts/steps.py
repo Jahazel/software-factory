@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shlex
 import sys
 import tempfile
 
@@ -23,7 +24,8 @@ class MissingEvidence(ValueError):
         numbers = ", ".join(str(number) for number, _ in self.steps)
         subject = ("Step " + numbers + " needs") if len(self.steps) == 1 else ("Steps " + numbers + " need")
         number, state = self.steps[0]
-        example = f'steps.py set {record_path} --step {number} --state {state} --reason "<why>"'
+        command = shlex.join([sys.executable, str(Path(__file__).resolve()), "set", str(record_path)])
+        example = f'{command} --step {number} --state {state} --reason "<why>"'
         if state == "substituted":
             example += ' --coverage "<criteria covered>" --limits "<what it does not prove>"'
         return (f"{subject} evidence: {EVIDENCE_RULE}. For example: {example} --evidence <file>"
@@ -47,22 +49,22 @@ def validate(record):
         raise ValueError("The playbook changed. Reconcile the recorded steps before continuing.")
     if [step["text"] for step in record["steps"]] != read_steps(playbook):
         raise ValueError("Keep every playbook step verbatim and in order.")
-    missing = []
-    for number, step in enumerate(record["steps"], 1):
+    for step in record["steps"]:
         state = step["state"]
         if state not in STATES:
             raise ValueError("Unknown step state: " + state)
         if state != "pending" and not step.get("reason", "").strip():
             raise ValueError("Explain each step disposition.")
-        if state in ("completed", "reused", "substituted") and not step.get("evidence"):
-            missing.append((number, state))
-        if state == "substituted" and not all(step.get(k, "").strip() for k in ("coverage", "limits")):
+    missing = [(number, step["state"]) for number, step in enumerate(record["steps"], 1)
+               if step["state"] in ("completed", "reused", "substituted") and not step.get("evidence")]
+    if missing:
+        raise MissingEvidence(missing)
+    for step in record["steps"]:
+        if step["state"] == "substituted" and not all(step.get(k, "").strip() for k in ("coverage", "limits")):
             raise ValueError("A substitution needs acceptance-criteria coverage and limits.")
         for item in step.get("evidence", []):
             if digest(Path(item["path"])) != item["sha256"]:
                 raise ValueError("Evidence changed: " + item["path"])
-    if missing:
-        raise MissingEvidence(missing)
 
 
 def apply_updates(record, updates):

@@ -1,4 +1,5 @@
 import json
+import shlex
 from pathlib import Path
 import subprocess
 import sys
@@ -111,12 +112,18 @@ class StepCommandTests(unittest.TestCase):
             {"step": 2, "state": "reused", "reason": "Earlier run."},
         ], status=1)
         self.assertIn("Steps 1, 2 need evidence", result.stderr)
-        self.assertIn(f"steps.py set {self.record} --step 1 --state completed", result.stderr)
         self.assertIn("--evidence <file>", result.stderr)
-        result = self.run_command("set", self.record, "--step", 2, "--state", "completed",
-                                  "--reason", "Passed.", status=1)
+
+    def test_missing_evidence_example_runs_as_printed(self):
+        record = self.root / "my steps.json"
+        self.run_command("init", "--playbook", self.playbook, "--output", record)
+        result = self.run_command("set", record, "--step", 2, "--state", "substituted",
+                                  "--reason", "CLI task.", status=1)
         self.assertIn("Step 2 needs evidence", result.stderr)
-        self.assertIn("--step 2 --state completed", result.stderr)
+        example = result.stderr.split("For example: ", 1)[1].split(" (in a batch", 1)[0]
+        example = example.replace("<file>", shlex.quote(str(self.proof)))
+        subprocess.run(example, shell=True, check=True, capture_output=True)
+        self.assertEqual(json.loads(record.read_text())["steps"][1]["state"], "substituted")
 
     def test_changed_playbook_blocks_batch(self):
         before = self.record.read_bytes()
