@@ -1,0 +1,7 @@
+- The project setup installed nothing. Python 3, Bash, Git, and jq are on this computer. No server or database runs.
+- The checks are `for t in tests/*.sh; do bash "$t" || exit; done`. There is no pre-commit hook and no CI, so run them after your last commit.
+- The factory that runs you is the copy of `main` in `$RUNNER_TEMP/factory`, not this worktree. `$FACTORY_REVIEW_RUNNER` and `$FACTORY_PR_CHECK` point at that copy. So this run never uses your change. Prove a change with the tests and the `verify` skill in `.agents/skills/verify`.
+- `claude/` is a copy. The owner's `scripts/sync-claude.sh` replaces all of it from the owner's Mac. When the issue changes a file under `claude/`, make the change, and name each changed file in the PR body under `Merge Danger`, so the owner copies it to its source before the next sync.
+- `factory/skills/code-review` is the factory's own review skill. It is installed over `claude/skills/code-review`. Change the factory's review rules there.
+- Keep `README.md` in step with a script, prompt, or workflow input you change.
+- Merge conflict deny list: none. Resolve a conflict in any file as the factory prompt says.
