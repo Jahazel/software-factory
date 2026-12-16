@@ -202,14 +202,10 @@ def main():
             status_path.write_text(json.dumps(status) + "\n")
         for axis, (title, _) in AXES.items():
             print(f"## {title} report\n\n{report_text(directory / f'{axis}.json').strip()}\n")
-        number = len(rounds) + 1
-        if status["status"] == "completed":
-            left = 3 - number
-            print(f"{args.kind.capitalize()} round {number} completed. The reports above are the "
-                  f"findings; completed is not passed. {left} fix round{'' if left == 1 else 's'} left.")
-        else:
-            print(f"{args.kind.capitalize()} round {number} incomplete: {status.get('reason', '')} "
-                  "Open a draft PR and keep the findings above.")
+        outcome = ("completed. The reports above are the findings; completed is not passed."
+                   if status["status"] == "completed" else
+                   f"incomplete: {status.get('reason', '')} Keep the findings above.")
+        print(f"{args.kind.capitalize()} round {len(rounds) + 1} {outcome}")
         print(json.dumps({**status, "reports": str(directory)}), flush=True)
         return 0 if status["status"] == "completed" else 1
 

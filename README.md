@@ -117,7 +117,7 @@ A resolve worker runs a `resolve` round instead of `initial`, whose reviewers re
 defects the resolution brings in. The worker passes only other notes with `--context FILE`,
 and another base with `--base REF`. When the round ends, the runner prints both reports as
 text and a one-line summary, so no worker parses the JSON. Each
-round warns at five minutes and stops at ten minutes. A worker gets an initial round and two fix rounds.
+round warns at five minutes and stops at ten minutes. A worker gets an initial or resolve round and two fix rounds.
 Timeouts, failed reviewers, and serious findings left after the last round open the
 PR as a draft, with a `Review not finished` section; they do not block the worker.
 Like pstack's unattended runs, a worker never waits on a product question: it makes its

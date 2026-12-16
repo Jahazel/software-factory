@@ -171,6 +171,14 @@ class ReviewCLI(unittest.TestCase):
             self.assertIn("after a merge of main. Review the whole change", prompt)
         self.assertIn("Fix round 2 completed", result.stdout.strip().splitlines()[-2])
 
+    def test_incomplete_summary_leaves_the_next_step_to_the_prompt(self):
+        self.env.update(REVIEW_TEST_MODE="failure")
+        result = self.run_round("resolve", "--conflicted", "widget.txt")
+        self.assertNotEqual(result.returncode, 0)
+        summary = result.stdout.strip().splitlines()[-2]
+        self.assertIn("Resolve round 1 incomplete:", summary)
+        self.assertNotIn("draft", summary)
+
     def test_resolve_round_reviews_only_the_resolution(self):
         self.assertNotEqual(self.run_round("resolve").returncode, 0)
         self.assertFalse(list((self.root / "reports").glob("round-*")))
