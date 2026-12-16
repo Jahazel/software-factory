@@ -75,7 +75,11 @@ The factory starts Strong and Worth exploring ideas without the owner, and leave
 
 The body starts with this line: `**Type:** Refactor idea from improve-codebase-architecture.` followed by ` The factory starts it.` for Strong or Worth exploring, or ` Your choice: add the factory's start label to start it, or leave it open.` for Speculative. The second line is `**Rank:** <r> of <total> in the <date> pass · **Strength:** <Strong | Worth exploring | Speculative>`. Rank 1 adds ` · **Top recommendation:** <one sentence on why to do this one first>`.
 
-Then it has these headings: `Files`, `Problem`, `Solution`, `Before / After`, and `Benefits`. Under `Before / After`, put two Mermaid diagrams in fenced ` ```mermaid ` blocks, which GitHub draws as pictures. Use `flowchart LR`. Draw each module as a box and each call or import as an arrow. **Before** shows the shallow modules and the duplicated or leaking calls. Mark a leak with a `-.->` dashed arrow labeled `leak`. **After** shows the deep module as one box that holds the logic, with its callers pointing at it. Use real file and module names. Keep each diagram under about 12 boxes. Use the `codebase-design` terms and the `GLOSSARY.md` names. Add no start or ready label. The factory adds it from the strength.
+Then it has these headings: `Files`, `Problem`, `Solution`, `Before / After`, and `Benefits`. Under `Before / After`, put two Mermaid diagrams in fenced ` ```mermaid ` blocks, which GitHub draws as pictures. Use `flowchart LR`. Draw each module as a box and each call or import as an arrow. **Before** shows the shallow modules and the duplicated or leaking calls. Mark a leak with a `-.->` dashed arrow labeled `leak`. **After** shows the deep module as one box that holds the logic, with its callers pointing at it. Use real file and module names. Keep each diagram under about 12 boxes. Use the `codebase-design` terms and the `GLOSSARY.md` names.
+
+End `Solution` with a `Done when` list. Write one line per caller in the After diagram that must stop doing the job itself. Name the caller's file and what it must no longer call or compute, so that one `grep` confirms it. For example: "`src/app/onboarding/OnboardingWizard.tsx` no longer calls `extract`". The diagram shows the goal; this list tells the worker which callers to change.
+
+Add no start or ready label. The factory adds it from the strength.
 
 ## 4. Retro lens: up to three issues
 
