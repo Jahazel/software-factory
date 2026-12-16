@@ -20,8 +20,11 @@ reviewer checks documented standards in changed code where a violation affects t
 issue. The Spec reviewer checks missing requirements, incorrect behavior, and scope
 creep. Do not write prompt files.
 
-Pass only what the supervisor cannot know, in one Markdown file given with
-`--context`, such as the files that conflicted in a merge or a pattern you picked.
+After a merge of main, name the files that conflicted with `--conflicted FILE...`.
+The supervisor adds a merge section that names the merge commit and those files, and
+reviews the whole branch from `git merge-base HEAD origin/main`. It refuses a merge
+that is not committed yet. Pass only other facts the supervisor cannot know, such as
+a pattern you picked, in one Markdown file given with `--context`.
 
 ## Run the round
 
@@ -41,11 +44,16 @@ The command starts fresh Claude Opus 5.5 processes at high effort. Both axes sha
 one round timer. It warns at five minutes and stops both process groups at ten
 minutes. It retains prompts, JSON reports (including usage), errors, and elapsed
 time under `$FACTORY_REVIEW_DIR`. When it exits, it prints the Standards report,
-the Spec report, and a final status line. Read them there; do not parse the JSON.
+the Spec report, a one-line summary, and a JSON status line. Read them there; do not
+parse the JSON.
 
 A nonzero exit means incomplete review. Follow the worker's draft PR path. Preserve
 available findings. Incomplete review is never a pass and has no automatic retry.
 A zero exit means the reports completed; it does not mean their findings passed.
+
+A resolve worker runs `resolve --conflicted FILE...` instead of `initial`. Its
+reviewers report only defects that the merge resolution brings in. A `fix` round
+may follow it.
 
 ## Findings and two fix rounds
 

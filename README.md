@@ -110,8 +110,13 @@ in its report and posts it as a comment on the backlog issue.
 itself: the diff command and commit list from the review base, the worker's `issue.md`,
 and the scope rules. An initial round reviews from `git merge-base HEAD origin/main`; a
 fix round reviews from the commit the last round reviewed and carries that round's
-reports. The worker passes only extra notes with `--context FILE`, and another base
-with `--base REF`. When the round ends, the runner prints both reports as text. Each
+reports. After a merge of main, the worker names the conflicted files with
+`--conflicted FILE...`: the round then reviews the whole branch from the new merge-base,
+names the merge commit and those files, and refuses a merge that is not committed yet.
+A resolve worker runs a `resolve` round instead of `initial`, whose reviewers report only
+defects the resolution brings in. The worker passes only other notes with `--context FILE`,
+and another base with `--base REF`. When the round ends, the runner prints both reports as
+text and a one-line summary, so no worker parses the JSON. Each
 round warns at five minutes and stops at ten minutes. A worker gets an initial round and two fix rounds.
 Timeouts, failed reviewers, and serious findings left after the last round open the
 PR as a draft, with a `Review not finished` section; they do not block the worker.

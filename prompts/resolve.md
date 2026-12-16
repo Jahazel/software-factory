@@ -25,7 +25,7 @@ Before the job started, the factory listed each file that conflicts when main me
 
 ## Review a resolved merge
 
-In the review round of step 6 of "Merge the newest main", use issue #{{ISSUE}} as the spec, and tell both reviewers to report only defects that the resolution brings in. When a serious finding has a clear fix, make it, run the project's checks again, and run one `fix` round. Block when a serious finding remains or a round does not complete.
+For the review round of step 6 of "Merge the newest main", commit the merge first, then run `python3 "$FACTORY_REVIEW_RUNNER" resolve --conflicted <file>...`, naming each file that conflicted. It uses the issue file as the spec, writes both reviewer prompts, and tells both reviewers to report only defects that the resolution brings in. Write no prompt or context file. Read the two reports and the summary line it prints; do not parse the JSON. When a serious finding has a clear fix, make it, commit, run the project's checks again, and run one `fix` round. Block when a serious finding remains or a round does not complete. When the round reports no serious finding and you change nothing, do not run the checks again: they passed before the review.
 
 ## Check for repeated migration numbers
 
@@ -33,7 +33,7 @@ After the merge, look in each folder the project rules name for migrations. When
 
 ## Finish
 
-1. Commit the merge and any renumbering on `{{BRANCH}}`. Never rewrite its earlier commits: the factory pushes only a branch that builds on the PR's head.
+1. Commit any renumbering on `{{BRANCH}}`; the merge is already committed. Never rewrite its earlier commits: the factory pushes only a branch that builds on the PR's head.
 2. Do not push. Write no `pr.md`. Stop. The factory pushes `{{BRANCH}}` after you stop.
 
 ## Block when you are stuck

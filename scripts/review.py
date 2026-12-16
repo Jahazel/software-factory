@@ -56,13 +56,33 @@ def report_text(path):
         return raw
 
 
-def build_prompts(kind, base, head, issue, context, previous):
+def merge_section(base, head, conflicted):
+    merge = git("rev-list", "--merges", "-1", "--abbrev-commit", f"{base}..{head}") or head[:7]
+    files = "\n".join(f"- `{name}`" for name in conflicted)
+    return ("## Merge resolution\n\nThis branch merged main in "
+            f"`{merge}` and resolved conflicts in these files:\n\n{files}\n\n"
+            f"See the resolution with `git diff {merge}^1 {merge} -- {' '.join(conflicted)}`. "
+            "Check that each conflicted file keeps what both this branch and main meant, and "
+            "that the merged result breaks neither change.\n")
+
+
+def build_prompts(kind, base, head, issue, context, previous, conflicted):
     commits = git("log", "--format=- %h %s", f"{base}..{head}")
-    focus = ("This is a fix round. Review the fixes since the last reviewed commit and their "
-             "direct effects, and check whether the previous findings are resolved."
-             if kind == "fix" else "Review the whole change.")
+    if kind == "resolve":
+        focus = ("A merge of main into this branch was resolved. The branch's own change was "
+                 "reviewed before, so report only defects that the resolution brings in.")
+    elif kind == "fix" and conflicted:
+        focus = ("This is a fix round after a merge of main. Review the whole change, and check "
+                 "whether the previous findings are resolved.")
+    elif kind == "fix":
+        focus = ("This is a fix round. Review the fixes since the last reviewed commit and their "
+                 "direct effects, and check whether the previous findings are resolved.")
+    else:
+        focus = "Review the whole change."
     shared = [f"## Change\n\n{focus}\n\nDiff: `git diff {base}..{head}`\n\nCommits:\n{commits}\n",
               SCOPE]
+    if conflicted:
+        shared.append(merge_section(base, head, conflicted))
     if previous:
         shared.append("## Previous round findings\n\n" + "\n\n".join(
             f"### {AXES[axis][0]}\n\n{report_text(previous / f'{axis}.json')}" for axis in AXES))
@@ -75,12 +95,15 @@ def build_prompts(kind, base, head, issue, context, previous):
 
 def main():
     parser = argparse.ArgumentParser(description="Run one bounded review round.")
-    parser.add_argument("kind", choices=("initial", "fix"))
-    parser.add_argument("--base", help="review base; default: merge-base with origin/main "
-                        "for initial, the previous round's head for fix")
+    parser.add_argument("kind", choices=("initial", "resolve", "fix"))
+    parser.add_argument("--base", help="review base; default: the previous round's head for a "
+                        "fix round without --conflicted, else merge-base with origin/main")
     parser.add_argument("--issue", type=Path, help="issue file; default: issue.md beside "
                         "$FACTORY_REVIEW_DIR")
     parser.add_argument("--context", type=Path, help="extra notes for both reviewers")
+    parser.add_argument("--conflicted", nargs="+", metavar="FILE",
+                        help="files that conflicted in a committed merge of main; reviews "
+                        "the whole branch from its merge-base with origin/main")
     args = parser.parse_args()
     root = Path(os.environ["FACTORY_REVIEW_DIR"])
     root.mkdir(parents=True, exist_ok=True)
@@ -90,19 +113,23 @@ def main():
         except BlockingIOError:
             sys.exit("Review incomplete: another round is running.")
         rounds = sorted(root.glob("round-*"))
-        if len(rounds) >= 3 or (args.kind == "initial") != (len(rounds) == 0):
-            sys.exit("Review incomplete: initial review plus two fix rounds only.")
+        if len(rounds) >= 3 or (args.kind != "fix") != (len(rounds) == 0):
+            sys.exit("Review incomplete: one initial or resolve round plus two fix rounds only.")
+        if args.kind == "resolve" and not args.conflicted:
+            sys.exit("Review not started: a resolve round needs --conflicted.")
         previous = rounds[-1] if rounds else None
         base = args.base
         if previous:
             last = json.loads((previous / "status.json").read_text())
             if last["status"] != "completed":
                 sys.exit("Review incomplete: a failed or interrupted round cannot retry.")
-            base = base or last["head"]
+            base = base or (None if args.conflicted else last["head"])
         base = base or git("merge-base", "HEAD", "origin/main") or "origin/main"
         base = git("rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
         if not base:
             sys.exit("Review not started: the review base does not resolve.")
+        if args.conflicted and git("rev-parse", "--verify", "--quiet", "MERGE_HEAD"):
+            sys.exit("Review not started: commit the merge before the review.")
         head = git("rev-parse", "HEAD")
         if not git("diff", "--name-only", base, head):
             sys.exit(f"Review not started: no committed change since {base}.")
@@ -112,7 +139,8 @@ def main():
             context = args.context.read_text() if args.context else ""
         except OSError as error:
             sys.exit(f"Review not started: {error}")
-        prompts = build_prompts(args.kind, base, head, issue, context, previous)
+        prompts = build_prompts(args.kind, base, head, issue, context, previous,
+                                args.conflicted)
         directory = root / f"round-{len(rounds) + 1}"
         directory.mkdir()
         status = {"status": "incomplete", "kind": args.kind, "base": base, "head": head}
@@ -174,6 +202,14 @@ def main():
             status_path.write_text(json.dumps(status) + "\n")
         for axis, (title, _) in AXES.items():
             print(f"## {title} report\n\n{report_text(directory / f'{axis}.json').strip()}\n")
+        number = len(rounds) + 1
+        if status["status"] == "completed":
+            left = 3 - number
+            print(f"{args.kind.capitalize()} round {number} completed. The reports above are the "
+                  f"findings; completed is not passed. {left} fix round{'' if left == 1 else 's'} left.")
+        else:
+            print(f"{args.kind.capitalize()} round {number} incomplete: {status.get('reason', '')} "
+                  "Open a draft PR and keep the findings above.")
         print(json.dumps({**status, "reports": str(directory)}), flush=True)
         return 0 if status["status"] == "completed" else 1
 
