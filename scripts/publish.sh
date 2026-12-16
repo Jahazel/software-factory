@@ -163,12 +163,41 @@ linked_issues() {
         then .number else "\(.repository.owner.login)/\(.repository.name)#\(.number)" end'
 }
 
+# File $2 holds one "<n><tab><title>" line per filed issue. Each line of the report is read left to
+# right; at each spot the longest title that starts there wins and the scan moves past it, so a
+# title inside another title is never numbered. A title that already follows #<digits> keeps it.
+number_titles() {
+  local numbered
+  [ -s "$2" ] || return 0
+  numbered=$(mktemp)
+  if awk -F'\t' '
+    NR == FNR { k++; n[k] = $1; t[k] = substr($0, length($1) + 2); next }
+    {
+      line = $0; out = ""
+      while (1) {
+        at = 0
+        for (i = 1; i <= k; i++) { p = index(line, t[i]); if (p && (!at || p < at)) { at = p; best = i } }
+        if (!at) break
+        pre = substr(line, 1, at - 1)
+        if (pre !~ /#[0-9]+ $/) { pre = pre "#" n[best] " "; changed = 1 }
+        out = out pre t[best]
+        line = substr(line, at + length(t[best]))
+      }
+      print out line
+    }
+    END { exit !changed }
+  ' <(awk -F'\t' '{ print length($0) - length($1) "\t" $0 }' "$2" | sort -rn | cut -f2-) "$1" >"$numbered"; then
+    cp "$numbered" "$1"
+  fi
+}
+
 # Files the gardener issue in file $1. The file name, not the agent's labels line, sets its kind:
 # cleanup.md, 1.md to 3.md for refactor ideas, retro-1.md to retro-3.md; any other name is skipped.
 # $2 is the gardening PR's number, or empty when the pass opened none. A retro issue also gets
 # ready-for-human. With START_LABEL set, a cleanup issue waits for the report issue, which the
 # gardening PR closes, and then starts; a refactor idea rated Strong or Worth exploring starts now.
 # An open issue of the same kind with the same title is reused, so a retry finishes the link and the label.
+# $3, when set, is the file that collects "<n><tab><title>" for number_titles.
 create_issue() {
   local title kind labels=() body n start="" reused="" had
   case "${1##*/}" in
@@ -197,6 +226,7 @@ create_issue() {
     # The strength that starts a reused idea comes from the filed issue, not from this outbox.
     gh issue view "$n" --repo "$repo" --json body --jq .body >"$body" || return 1
   fi
+  [ -z "${3:-}" ] || printf '%s\t%s\n' "$n" "$title" >>"$3"
   [ -n "${START_LABEL:-}" ] || return 0
   if [ "$kind" = gardening:cleanup ] && [ -n "$2" ]; then
     if ! gh api "repos/$repo/issues/$n/dependencies/blocked_by" --jq '.[].number' | grep -qx "$ISSUE"; then
@@ -295,8 +325,14 @@ if [ -f "$outbox/pr.md" ]; then
   fi
 fi
 if [ "$PROMPT" = gardener.md ]; then
-  for f in "$outbox"/issues/*.md; do [ ! -f "$f" ] || create_issue "$f" "${pr:-}"; done
-  [ ! -f "$outbox/report.md" ] || gh issue edit "$ISSUE" --repo "$repo" --body-file "$outbox/report.md" >/dev/null
+  numbers=$(mktemp)
+  for f in "$outbox"/issues/*.md; do [ ! -f "$f" ] || create_issue "$f" "${pr:-}" "$numbers"; done
+  if [ -f "$outbox/report.md" ]; then
+    report=$(mktemp)
+    cp "$outbox/report.md" "$report"
+    number_titles "$report" "$numbers"
+    gh issue edit "$ISSUE" --repo "$repo" --body-file "$report" >/dev/null
+  fi
   if [ -f "$outbox/backlog-summary.md" ]; then
     n=$(backlog_issue) || exit 1
     if [ -n "$n" ]; then
