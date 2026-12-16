@@ -104,8 +104,13 @@ issue with `ready-for-human`. It adds the rest as one comment on the repo's pinn
 gardener sorts the new backlog comments into fix soon, maybe, and drop. It puts the result
 in its report and posts it as a comment on the backlog issue.
 
-`scripts/review.py` runs the two review axes together. Each round warns at five
-minutes and stops at ten minutes. A worker gets an initial round and two fix rounds.
+`scripts/review.py` runs the two review axes together. It writes both reviewer prompts
+itself: the diff command and commit list from the review base, the worker's `issue.md`,
+and the scope rules. An initial round reviews from `git merge-base HEAD origin/main`; a
+fix round reviews from the commit the last round reviewed and carries that round's
+reports. The worker passes only extra notes with `--context FILE`, and another base
+with `--base REF`. When the round ends, the runner prints both reports as text. Each
+round warns at five minutes and stops at ten minutes. A worker gets an initial round and two fix rounds.
 Timeouts, failed reviewers, and serious findings left after the last round open the
 PR as a draft, with a `Review not finished` section; they do not block the worker.
 Like pstack's unattended runs, a worker never waits on a product question: it makes its
