@@ -99,6 +99,25 @@ class StepCommandTests(unittest.TestCase):
         self.assertEqual(self.record.read_bytes(), before)
         self.run_command("check", self.record, status=1)
 
+    def test_init_states_the_evidence_rule(self):
+        record = self.root / "fresh.json"
+        result = self.run_command("init", "--playbook", self.playbook, "--output", record)
+        self.assertIn("completed, reused, and substituted steps need --evidence <file>",
+                      result.stdout)
+
+    def test_missing_evidence_names_steps_and_shows_a_command(self):
+        result = self.batch([
+            {"step": 1, "state": "completed", "reason": "Passed."},
+            {"step": 2, "state": "reused", "reason": "Earlier run."},
+        ], status=1)
+        self.assertIn("Steps 1, 2 need evidence", result.stderr)
+        self.assertIn(f"steps.py set {self.record} --step 1 --state completed", result.stderr)
+        self.assertIn("--evidence <file>", result.stderr)
+        result = self.run_command("set", self.record, "--step", 2, "--state", "completed",
+                                  "--reason", "Passed.", status=1)
+        self.assertIn("Step 2 needs evidence", result.stderr)
+        self.assertIn("--step 2 --state completed", result.stderr)
+
     def test_changed_playbook_blocks_batch(self):
         before = self.record.read_bytes()
         self.playbook.write_text("1. Different work.\n")

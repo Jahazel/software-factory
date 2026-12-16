@@ -11,6 +11,23 @@ import tempfile
 
 
 STATES = ("pending", "completed", "reused", "substituted", "not-applicable", "blocked")
+EVIDENCE_RULE = "completed, reused, and substituted steps need --evidence <file>"
+
+
+class MissingEvidence(ValueError):
+    def __init__(self, steps):
+        super().__init__(steps)
+        self.steps = steps
+
+    def explain(self, record_path):
+        numbers = ", ".join(str(number) for number, _ in self.steps)
+        subject = ("Step " + numbers + " needs") if len(self.steps) == 1 else ("Steps " + numbers + " need")
+        number, state = self.steps[0]
+        example = f'steps.py set {record_path} --step {number} --state {state} --reason "<why>"'
+        if state == "substituted":
+            example += ' --coverage "<criteria covered>" --limits "<what it does not prove>"'
+        return (f"{subject} evidence: {EVIDENCE_RULE}. For example: {example} --evidence <file>"
+                ' (in a batch, add "evidence": ["<file>"]).')
 
 
 def digest(path):
@@ -30,19 +47,22 @@ def validate(record):
         raise ValueError("The playbook changed. Reconcile the recorded steps before continuing.")
     if [step["text"] for step in record["steps"]] != read_steps(playbook):
         raise ValueError("Keep every playbook step verbatim and in order.")
-    for step in record["steps"]:
+    missing = []
+    for number, step in enumerate(record["steps"], 1):
         state = step["state"]
         if state not in STATES:
             raise ValueError("Unknown step state: " + state)
         if state != "pending" and not step.get("reason", "").strip():
             raise ValueError("Explain each step disposition.")
         if state in ("completed", "reused", "substituted") and not step.get("evidence"):
-            raise ValueError("Completed, reused, and substituted steps need evidence files.")
+            missing.append((number, state))
         if state == "substituted" and not all(step.get(k, "").strip() for k in ("coverage", "limits")):
             raise ValueError("A substitution needs acceptance-criteria coverage and limits.")
         for item in step.get("evidence", []):
             if digest(Path(item["path"])) != item["sha256"]:
                 raise ValueError("Evidence changed: " + item["path"])
+    if missing:
+        raise MissingEvidence(missing)
 
 
 def apply_updates(record, updates):
@@ -117,6 +137,7 @@ def main(argv=None):
             with args.output.open("x") as target:
                 target.write(json.dumps(record, indent=2) + "\n")
             print("Created step record: " + str(args.output))
+            print("Note: " + EVIDENCE_RULE + ".")
             return 0
         record = json.loads(args.record.read_text())
         if args.command in ("set", "batch"):
@@ -140,6 +161,9 @@ def main(argv=None):
                 return 1
             print("ACCOUNTED: inspect reuse, substitutions, applicability, and evidence before reporting completion.")
         return 0
+    except MissingEvidence as error:
+        print("INCOMPLETE: " + error.explain(args.record), file=sys.stderr)
+        return 1
     except (OSError, ValueError, KeyError, TypeError) as error:
         print("INCOMPLETE: " + str(error), file=sys.stderr)
         return 1
