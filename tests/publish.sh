@@ -325,7 +325,7 @@ garden() {
 }
 # The stub numbers new issues from 60 in creation order.
 filed() { grep -F "issue create --repo o/r --title $1 " "$GH_LOG"; }
-number() { echo $(( 59 + $(grep "issue create" "$GH_LOG" | grep -nF -- "--title $1 " | cut -d: -f1) )); }
+number() { echo $(( 59 + $(grep "issue create" "$GH_LOG" | grep -nF -- "--title $1 --body-file " | cut -d: -f1) )); }
 
 garden; rm -f "$GH_LOG.n"
 REPORT=true PROMPT=gardener.md START_LABEL=ready-for-agent run
@@ -407,4 +407,10 @@ report $'- refactor(z): not filed this pass\n- refactor(a): one module'
 REPORT=true PROMPT=gardener.md run
 printf '## Issues filed\n\n- refactor(z): not filed this pass\n- #%s refactor(a): one module\n' "$(number "refactor(a): one module")" > "$work/expected.md"
 check "titles the report leaves out change nothing, and a title it holds gets its number" 'cmp -s "$work/expected.md" "$GH_LOG.report"'
+garden; rm -f "$GH_LOG.n"
+garden_issue 2 "refactor(a): one module and more" gardening:refactor-idea $'**Type:** Refactor idea.\n**Rank:** 2 of 3 · **Strength:** Worth exploring'
+report $'- refactor(a): one module\n- refactor(a): one module and more'
+REPORT=true PROMPT=gardener.md run
+printf '## Issues filed\n\n- #%s refactor(a): one module\n- #%s refactor(a): one module and more\n' "$(number "refactor(a): one module")" "$(number "refactor(a): one module and more")" > "$work/expected.md"
+check "a title that starts another title numbers only its own entry" 'cmp -s "$work/expected.md" "$GH_LOG.report"'
 exit "$fails"
