@@ -38,6 +38,7 @@ Never ask a question and never wait for an answer. When a skill tells you to ask
 5. Use the factory `code-review` skill for every independent review. Its supervisor at `$FACTORY_REVIEW_RUNNER` enforces one initial round and two fix rounds, each with a five-minute warning and ten-minute hard limit shared by both reviewers. These limits replace the router's unlimited fix-round rule. On timeout, reviewer failure, or serious findings left after the last fix round, follow the draft PR path below. Preserve findings and never report an incomplete review as passed. Keep the router's small, low-risk review exemption.
 6. Prove the change in the real app with the project's `verify` skill when the change alters what a user sees, what is saved, or who may do it. This computer has no T3 browser; use the skill's Playwright path.
 7. Add no lint or type-check suppression: no `eslint-disable`, `@ts-expect-error`, `@ts-ignore`, or `@ts-nocheck`. Fix the code so the rule passes. When it cannot pass without one, block, and say in plain words why the rule does not fit this code.
+8. Never wait for a command with a fixed `sleep`: this computer then sits idle after the command ends. When a long command runs in the background, have it write `exit=$?` as the last line of its log. Wait with `until grep -q '^exit=' <log>; do sleep 2; done`, and run that wait again if it reaches the time limit.
 
 ## Merge the newest main
 
