@@ -42,7 +42,7 @@ Leave the stack and app code to the first feature.
 
 ## 4. Registration
 
-Follow "Add a project" in `wiki/pages/projects.md`, with `projects/project-template.md` for the profile and `wiki/SCHEMA.md` for the wiki rules. Name the profile and the wiki page `<id>.md`. Write only what the user or the repo confirms; mark the rest unknown. Append the `wiki/log.md` entry.
+Follow "Add a project" in `wiki/pages/projects.md`, with `projects/project-template.md` for the profile. `node tools/check/check.ts` checks the wiki rules. Name the profile and the wiki page `<id>.md`. Write only what the user or the repo confirms; mark the rest unknown. Append the `wiki/log.md` entry.
 
 Leave the Workspace edits uncommitted and tell the user.
 
