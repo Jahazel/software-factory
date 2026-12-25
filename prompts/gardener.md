@@ -8,6 +8,7 @@ You run the weekly gardening pass for `{{REPO}}`. Agents copy the patterns they 
 - Factory workers may run at the same time on other computers. Their branches are not yours.
 - Project rules follow this prompt, under `Project rules`. They win over this prompt when the two differ.
 - Issue #{{ISSUE}} is this pass's report issue. Its body, in `{{ISSUE_FILE}}`, names the window: the time after which merged PRs count. Below, `<since>` is that time and `<date>` is the date in the issue title.
+- Never wait for a command with a fixed `sleep`: this computer then sits idle after the command ends. When a long command runs in the background, have it write `exit=$?` as the last line of its log. Wait with `until grep -q '^exit=' <log>; do sleep 2; done`, and run that wait again if it reaches the time limit.
 
 ## 1. Collect the inputs
 
