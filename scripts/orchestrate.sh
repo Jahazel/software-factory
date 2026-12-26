@@ -172,7 +172,7 @@ planner_holds() {
     '{candidates: $candidates, busy: $busy, tree: $tree, ignore: ($ignore | split(" ") | map(select(. != "")))}') \
     || { echo "the planner input could not be built" >&2; return 1; }
   out=$({ cat "$prompts/planner.md"; echo; echo "$doc"; } \
-    | env -u FACTORY_TOKEN -u GH_TOKEN timeout 300 claude -p --model claude-sonnet-5-5 --effort medium \
+    | env -u FACTORY_TOKEN -u GH_TOKEN timeout 300 claude -p --model claude-sonnet-5-6 --effort medium \
         --tools "" --max-turns 3 --no-session-persistence --output-format json \
         --json-schema "$(cat "$prompts/planner.schema.json")" 2>/dev/null) \
     || { echo "the Claude call failed or timed out" >&2; return 1; }

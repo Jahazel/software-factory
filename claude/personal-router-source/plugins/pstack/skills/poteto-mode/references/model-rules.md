@@ -5,9 +5,9 @@ Use the current harness's validated `pstack-models.md` and loaded model instruct
 | Task | Claude Code | Reasoning effort |
 | --- | --- | --- |
 | Narrow fact collection and obvious edits. | Haiku 5.5. | Medium. |
-| Ordinary work, interpretation, and dependent code changes. | Sonnet 5.5. | Medium. |
-| Hard diagnosis, design choices, and complex review. | Opus 5.5. | Medium. |
-| Independent code review in a separate Claude Code process. | Opus 5.5. | High. |
+| Ordinary work, interpretation, and dependent code changes. | Sonnet 5.6. | Medium. |
+| Hard diagnosis, design choices, and complex review. | Opus 5.6. | Medium. |
+| Independent code review in a separate Claude Code process. | Opus 5.6. | High. |
 
 Confirm exact accepted identifiers and model availability before later setup. Confirm that Claude's available Opus selection provides the approved model. Do not silently replace an unavailable selection. Use only supported model and effort controls.
 
