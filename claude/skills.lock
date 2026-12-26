@@ -1,2 +1,4 @@
 # name          repo                             commit                                    path in repo               where (mac|all)
 security-audit  cloudflare/security-audit-skill  c1c8a8c1471069fb0e188eeaff69b8e8db6564a8  skills/security-audit      mac
+socratic-tutor  janestreet/agent_skills          45a7e47ad18b692e0df94df5619bc38b482f3d51  socratic-tutor             mac
+reframe         michael-denyer/pstack-claude     7a08148e166b5a0f1596f831bfb7aa66234489c5  plugins/pstack/skills/reframe  mac
