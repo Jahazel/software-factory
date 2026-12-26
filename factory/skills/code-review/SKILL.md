@@ -40,7 +40,7 @@ review from another fixed point. The issue file defaults to `issue.md` beside
 that does not resolve, an empty diff, or a missing file before it starts the round,
 so a refusal uses no round.
 
-The command starts fresh Claude Opus 5.5 processes at high effort. Both axes share
+The command starts fresh Claude Opus 5.6 processes at high effort. Both axes share
 one round timer. It warns at five minutes and stops both process groups at ten
 minutes. It retains prompts, JSON reports (including usage), errors, and elapsed
 time under `$FACTORY_REVIEW_DIR`. When it exits, it prints the Standards report,

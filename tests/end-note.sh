@@ -4,7 +4,7 @@ source "$(cd "$(dirname "$0")/.." && pwd)/scripts/lib.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fails=0
-init='{"type":"system","subtype":"init","model":"claude-opus-5-5"}'
+init='{"type":"system","subtype":"init","model":"claude-opus-5-6"}'
 max_turns='{"type":"result","subtype":"error_max_turns","is_error":true,"errors":["Reached maximum number of turns (1)"]}'
 api_error='{"type":"result","subtype":"success","is_error":true,"result":"There'"'"'s an issue with the selected model (claude-x). It may not exist or you may not have access to it."}'
 clean='{"type":"result","subtype":"success","is_error":false,"result":"pr feat(x): add x"}'

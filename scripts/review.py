@@ -162,7 +162,7 @@ def main():
                     source.write(prompt)
                     source.seek(0)
                     processes.append(subprocess.Popen(
-                        ["claude", "-p", "--model", "claude-opus-5-5", "--effort", "high",
+                        ["claude", "-p", "--model", "claude-opus-5-6", "--effort", "high",
                          "--permission-mode", "plan", "--no-session-persistence",
                          "--output-format", "json"],
                         stdin=source, stdout=output, stderr=error, start_new_session=True,
